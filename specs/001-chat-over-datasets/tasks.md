@@ -35,10 +35,11 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T013 `backend/app/schema.sql` per data-model.md (datasets, dataset_profiles, clarifications, saved_questions, runs with a UNIQUE idempotency_key, run_events); seed dataset `music` and saved question #1 (the playlist question with its rule)
 - [x] T014 [P] `backend/app/redact.py` and `backend/tests/test_redaction.py` (a planted key, a DSN and `password=` are masked; the real `SARVAM_API_KEY` value is masked)
 - [x] T015 [P] `backend/app/messages.py` failure catalogue (research R9) and `backend/tests/test_messages.py` (every type states what happened, whether an answer was produced, and the next step)
-- [ ] T016 `backend/app/agent/model.py`:
+- [x] T016 `backend/app/agent/model.py`:
   - the `Model` protocol (`complete(messages, tools) -> reply`)
-  - `SarvamModel` (httpx; `api-subscription-key`; retry 429/5xx/timeouts with full-jitter backoff; no retry on 400/401/402/403/404; maps errors to catalogue types)
-- [ ] T017 `backend/tests/fakes.py`:
+  - `SarvamModel` (httpx; `api-subscription-key`; one attempt per call; classifies 429/5xx/timeouts as retryable and 400/401/402/403/404 as not; maps errors to catalogue types; flags raw tool-call text)
+  - `agent/retry.py`: `call_model()` with full-jitter backoff, holding an in-flight slot only during an attempt (D21, D22)
+- [x] T017 `backend/tests/fakes.py`:
   - `FakeModel` (scripted replies, an optional `asyncio.Event` gate per call, `in_flight`/`peak` counters)
   - `FakeTools` (canned tool results)
 - [ ] T018 `backend/app/main.py`: FastAPI app, lifespan (pool, schema, recovery hook), `/api/status`, static mount at `/`

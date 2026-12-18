@@ -37,7 +37,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | B6 | "Ask for clarification when a field's meaning is ambiguous." | FR-006 | R8 (ambiguity flags), contracts/answer-schema `ask_user_clarification` | T041–T043 | `test_clarification.py` | Planned |
 | B7 | "Build one web, mobile, or desktop frontend." | FR-007 | R12 (plain HTML/JS served by the backend) | T034, T039 | Quickstart step 2 | Planned |
 | B8 | "Expose read-only dataset tools through a Model Context Protocol (MCP) server." | FR-008, FR-010 | R10, D4, D6, D8, D9, contracts/mcp-tools | T009–T011 | `test_sqlguard.py`, `test_readonly.py` | Verified (45 tests, step 2b) |
-| B9 | "Use DeepSeek V4.1 Flash through Sarvam Token Factory to select tools and answer from their results." | FR-009 | R1, R2 (probe) | T016, T030–T032, T035 | Real-model smoke check | Planned |
+| B9 | "Use DeepSeek V4.1 Flash through Sarvam Token Factory to select tools and answer from their results." | FR-009 | R1, R2 (probe) | T016, T030–T032, T035 | Real-model smoke check | Built: Sarvam client verified (one real tool call, step 2e); the loop comes in T030–T032 |
 | B10 | "Lead with the answer." | FR-012 | R3 (`headline` field first) | T031, T034 | UI renders the headline first | Planned |
 | B11 | "For a comparison, show labeled values and units in a table or chart." | FR-013 | contracts/answer-schema (column `label`, `unit`) | T031, T049 | Pagila comparison check | Planned |
 | B12 | "For a recommendation, show what was selected and why." | FR-014 | contracts/answer-schema (`selections[].reason`) | T031 | `test_loop.py` | Planned |
