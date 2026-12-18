@@ -73,6 +73,7 @@ A named Docker volume keeps it across restarts.
 | Attach a second dataset | FR-003 | CLI `attach-dataset pagila` → loads vendored Pagila into `ds_pagila`, grants `reader`, triggers discovery |
 | Discover tables, fields, types; different names work | FR-004, FR-005 | `mcp` `list_tables` / `describe_table`; backend profile cache; rule check takes the answer's field mapping |
 | Clarify ambiguous fields | FR-006 | Discovery flags; `ask_user_clarification` tool; `clarifications` table injected into the prompt |
+| Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤12 steps); `rules/verify.py` re-queries via the read-only path |
 | One frontend | FR-007 | `backend/app/static/` |
 | Read-only MCP tools | FR-008, FR-010 | `mcp/server.py` |
 | DeepSeek V4.1 Flash via Sarvam | FR-009 | `backend/app/agent/model.py` (`SarvamModel`) |
