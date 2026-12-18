@@ -1,0 +1,39 @@
+# Quickstart: validation guide
+
+**Prerequisites:** Docker with Compose v2, a Sarvam API key, and free ports 8000 and 5432.
+
+1. **Start:**
+   ```bash
+   cp .env.example .env    # set SARVAM_API_KEY
+   docker compose up -d --build
+   ```
+   Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`). Saved question #1 is the commute-playlist question.
+2. **Ask in the client:** run saved question #1.
+   - Expected: a clarification about `tracks.length` → answer "milliseconds".
+   - The live trace shows tool calls.
+   - The answer leads with the playlist, each pick has a reason, and the rule check passes (28–30 min, last 30 days, unique artists).
+3. **CLI with the client closed:**
+   ```bash
+   docker compose exec backend add-batch
+   docker compose exec backend run-question 1
+   ```
+   Expected:
+   - no clarification (it's remembered)
+   - a trace printed line by line, then the answer and "rule check: passed", exit code 0
+   - "Wild Tides" (artist 251) is now eligible
+   - two entries for question 1 in `list-runs` and in the client history
+4. **Second dataset:**
+   ```bash
+   docker compose exec backend attach-dataset pagila
+   ```
+   Then ask "Which 3 film categories earned the most rental revenue?". Expected: a labeled table with currency units.
+5. **Restarts:**
+   - `docker compose restart backend`: history is intact.
+   - Restart during a run: that run shows "interrupted by a service restart…".
+6. **Tests (no key, no credits):**
+   ```bash
+   docker compose run --rm backend pytest
+   ```
+   Expected: all pass, including `test_rule`, `test_idempotency` and `test_concurrency`.
+
+See [contracts/](./contracts/) for the API, CLI and tool shapes, and [data-model.md](./data-model.md) for run states.
