@@ -29,11 +29,11 @@ ID prefixes come from the brief's sections: **F** = framing, **B** = build requi
 | B1 | One SQL or NoSQL technology | FR-001 | plan: Postgres 16 | T006–T008 | `docker-compose.yml` | Built |
 | B2 | A shareable dataset of at least 1,000 records, loaded on first startup | FR-002 | R11; init scripts run only on an empty volume | T002, T008 | 7,810 rows; restart does not reload | Verified (step 2a) |
 | B3 | A command or UI flow to attach a second dataset | FR-003 | R11 (Pagila, one DB per dataset), contracts/cli `attach-dataset` | T003, T047 | Run `attach-dataset pagila`, then ask a question about it | Planned |
-| B4 | Discover tables, fields and types automatically | FR-004 | R8, contracts/mcp-tools (`list_tables`, `describe_table`) | T010, T042 | `test_renamed_fields.py` | Planned |
+| B4 | Discover tables, fields and types automatically | FR-004 | R8, contracts/mcp-tools (`list_tables`, `describe_table`) | T010, T042 | `test_renamed_fields.py` | Built (MCP discovery tools; profile in T042) |
 | B5 | Work with different field names without code edits or a schema | FR-005 | R8; rule check uses the model's `field_mapping` | T029, T048 | `test_renamed_fields.py` | Planned |
 | B6 | Ask for clarification when a field is ambiguous | FR-006 | R8 (ambiguity flags), contracts/answer-schema `ask_user_clarification` | T041–T043 | `test_clarification.py` | Planned |
 | B7 | One frontend | FR-007 | R12 (plain HTML/JS served by the backend) | T034, T039 | Quickstart step 2 | Planned |
-| B8 | Read-only dataset tools through an MCP server | FR-008, FR-010 | R10, contracts/mcp-tools | T009–T011 | `test_sqlguard.py`, `test_readonly.py` | Planned |
+| B8 | Read-only dataset tools through an MCP server | FR-008, FR-010 | R10, contracts/mcp-tools | T009–T011 | `test_sqlguard.py`, `test_readonly.py` | Verified (45 tests, step 2b) |
 | B9 | DeepSeek V4.1 Flash via Sarvam picks tools and answers | FR-009 | R1, R2 (probe) | T016, T030–T032, T035 | Real-model smoke check | Planned |
 | B10 | Lead with the answer | FR-012 | R3 (`headline` field first) | T031, T034 | UI renders the headline first | Planned |
 | B11 | Comparisons: labeled values with units | FR-013 | contracts/answer-schema (column `label`, `unit`) | T031, T049 | Pagila comparison check | Planned |
