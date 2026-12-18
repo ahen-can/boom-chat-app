@@ -1,0 +1,40 @@
+[project]
+name = "boom-backend"
+version = "0.1.0"
+description = "Chat over datasets: API, agent loop, run executor and CLI"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi~=0.168.3",
+  "uvicorn[standard]~=0.58.0",
+  "httpx~=0.29.0",
+  "psycopg[binary]~=3.3.10",
+  "psycopg-pool~=3.3.4",
+  "mcp~=2.3.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest~=9.2.0", "pytest-asyncio~=1.5.0"]
+
+[project.scripts]
+run-question = "app.cli:run_question_main"
+list-runs = "app.cli:list_runs_main"
+show-run = "app.cli:show_run_main"
+list-questions = "app.cli:list_questions_main"
+attach-dataset = "app.admin:attach_dataset_main"
+add-batch = "app.admin:add_batch_main"
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["schema.sql", "static/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]

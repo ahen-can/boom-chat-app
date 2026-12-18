@@ -14,12 +14,12 @@ description: "Task list for 001-chat-over-datasets"
 
 ## Phase 1: Setup
 
-- [ ] T001 Create the repo layout from plan.md; add `.env.example` (`SARVAM_API_KEY`, `MODEL_ID=deepseekv4.1-flash-1017`, `MAX_MODEL_CALLS=2`, `POSTGRES_PASSWORD`, `READER_PASSWORD`, `APP_DB_PASSWORD`) and extend `.gitignore`
-- [ ] T002 [P] Bring the music dataset built in the research phase (generator, SQL files, rule checker, notes) into `datasets/music/` (generate.py, music.sql, add_batch.sql, check_feasible.py, DATASET.md)
-- [ ] T003 [P] Vendor Pagila v3.1.0 (`pagila-schema.sql`, `pagila-data.sql`, `LICENSE.txt`, `SOURCE.md` with commit fef9675 and checksums) into `datasets/pagila/`
-- [ ] T004 [P] `backend/pyproject.toml` (fastapi, uvicorn, httpx, psycopg[binary,pool], mcp, pytest, pytest-asyncio) with console scripts for the CLI commands; `backend/Dockerfile` (python:3.13-slim + postgresql-client)
-- [ ] T005 [P] `mcp/pyproject.toml` (mcp, psycopg[binary], sqlglot) and `mcp/Dockerfile`
-- [ ] T006 `docker-compose.yml`:
+- [x] T001 Create the repo layout from plan.md; add `.env.example` (`SARVAM_API_KEY`, `MODEL_ID=deepseekv4.1-flash-1017`, `MAX_MODEL_CALLS=2`, `POSTGRES_PASSWORD`, `READER_PASSWORD`, `APP_DB_PASSWORD`) and extend `.gitignore`
+- [x] T002 [P] Bring the music dataset built in the research phase (generator, SQL files, rule checker, notes) into `datasets/music/` (generate.py, music.sql, add_batch.sql, check_feasible.py, DATASET.md)
+- [x] T003 [P] Vendor Pagila v3.1.0 (`pagila-schema.sql`, `pagila-data.sql`, `LICENSE.txt`, `SOURCE.md` with commit fef9675 and checksums) into `datasets/pagila/`
+- [x] T004 [P] `backend/pyproject.toml` (fastapi, uvicorn, httpx, psycopg[binary,pool], mcp, pytest, pytest-asyncio) with console scripts for the CLI commands; `backend/Dockerfile` (python:3.13-slim + postgresql-client)
+- [x] T005 [P] `mcp/pyproject.toml` (mcp, psycopg[binary], sqlglot) and `mcp/Dockerfile`
+- [x] T006 `docker-compose.yml`:
   - `db` (postgres:16, volume, healthcheck, `db/init` mounted, `datasets/` mounted read-only)
   - `mcp` (depends on db healthy)
   - `backend` (depends on db and mcp; port 8000; env from `.env`)

@@ -1,0 +1,57 @@
+# One command from a fresh clone: `docker compose up --build`, then open http://localhost:8000
+# Only SARVAM_API_KEY is required (in .env). Every other value has a local default.
+
+x-db-passwords: &db-passwords
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app}
+  READER_PASSWORD: ${READER_PASSWORD:-reader}
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      <<: *db-passwords
+    volumes:
+      - pgdata:/var/lib/postgresql/data        # history and datasets survive restarts
+      - ./db/init:/docker-entrypoint-initdb.d:ro  # runs only when the volume is empty
+      - ./datasets:/datasets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  mcp:
+    build: ./mcp
+    environment:
+      # The MCP server only ever connects as `reader` (SELECT-only role).
+      READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      MODEL_ID: ${MODEL_ID:-deepseekv4.1-flash-1017}
+      MAX_MODEL_CALLS: ${MAX_MODEL_CALLS:-2}
+      APP_DSN: postgresql://app_user:${APP_DB_PASSWORD:-app}@db:5432/app
+      READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}
+      MCP_URL: http://mcp:8001/mcp
+      API_URL: http://localhost:8000
+      # Admin commands only (attach-dataset, add-batch); never used by the request path.
+      POSTGRES_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/postgres
+      DATASETS_DIR: /datasets
+    volumes:
+      - ./datasets:/datasets:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      mcp:
+        condition: service_started
+
+volumes:
+  pgdata:
