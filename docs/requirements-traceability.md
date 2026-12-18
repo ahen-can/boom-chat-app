@@ -43,11 +43,11 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | B12 | "For a recommendation, show what was selected and why." | FR-014 | contracts/answer-schema (`selections[].reason`) | T031 | `test_loop.py` | Planned |
 | B13 | "While a run is in progress, let the user inspect each tool call, its relevant inputs, status, and a short result or error." | FR-016, SC-008 | R7 (SSE + `Last-Event-ID`), data-model `run_events` | T023, T028, T033, T034 | `test_sse.py` | Planned |
 | B14 | "Keep the trace accessible from run history for both frontend and CLI runs." | FR-017, SC-006 | Events stored in Postgres, not only streamed | T023, T039, T044 | `test_recovery.py`, `show-run` | Planned |
-| B15 | "Show observable tool activity and redact credentials." | FR-016, FR-018, SC-007 | R10, `redact.py` applied before every write | T014, T023 | `test_redaction.py` (plants a fake secret) | Planned |
+| B15 | "Show observable tool activity and redact credentials." | FR-016, FR-018, SC-007 | R10, `redact.py` applied before every write | T014, T023 | `test_redaction.py` (plants a fake secret) | Built: `redact.py` verified (10 tests, step 2d); wired into writes in T023 |
 | B16 | "Let users save and run questions from the chat frontend." | FR-019 | contracts/http-api `/api/questions` | T037, T039 | Quickstart step 3 | Planned |
 | B17 | "Provide a CLI command such as run-question \<id\> that triggers the same backend to run a saved question…" | FR-020 | Principle III (one backend, thin clients), contracts/cli | T038 | `test_cli.py` | Planned |
 | B18 | "…while the frontend is closed." | FR-020 | All processing in the backend container | T038 | Demo: CLI run with no browser open | Planned |
-| B19 | "Show when each run happened, its status, and its answer or a useful failure message." | FR-022, SC-009 | R9 (failure catalogue) | T015, T039, T046 | `test_messages.py` | Planned |
+| B19 | "Show when each run happened, its status, and its answer or a useful failure message." | FR-022, SC-009 | R9 (failure catalogue) | T015, T039, T046 | `test_messages.py` | Built: catalogue verified (14 types, step 2d); shown in UI/CLI in T039, T046 |
 | B20 | "Run against the current data…" | FR-023 | No answer cache | T024 | Demo: Wild Tides difference (139 → 140) | Planned |
 | B21 | "…and preserve earlier results across restarts." | FR-024, FR-025 | R6, Docker volume | T044, T045 | `test_recovery.py` | Planned |
 | B22 | "If a caller loses its connection, retrying the same request should recover the original run and its result." | FR-026 | R4 (client key, UNIQUE constraint) | T019, T022 | `test_idempotency.py` | Planned (database half verified in step 2c) |

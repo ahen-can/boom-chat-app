@@ -33,8 +33,8 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T011 [P] `mcp/tests/test_readonly.py` (needs db): a write via `run_query` fails even if the guard is bypassed (the role has no rights); `pg_sleep(10)` times out
 - [x] T012 `backend/app/config.py` (settings from env) and `backend/app/db.py` (async pool; applies `schema.sql` idempotently at startup)
 - [x] T013 `backend/app/schema.sql` per data-model.md (datasets, dataset_profiles, clarifications, saved_questions, runs with a UNIQUE idempotency_key, run_events); seed dataset `music` and saved question #1 (the playlist question with its rule)
-- [ ] T014 [P] `backend/app/redact.py` and `backend/tests/test_redaction.py` (a planted key, a DSN and `password=` are masked; the real `SARVAM_API_KEY` value is masked)
-- [ ] T015 [P] `backend/app/messages.py` failure catalogue (research R9) and `backend/tests/test_messages.py` (every type states what happened, whether an answer was produced, and the next step)
+- [x] T014 [P] `backend/app/redact.py` and `backend/tests/test_redaction.py` (a planted key, a DSN and `password=` are masked; the real `SARVAM_API_KEY` value is masked)
+- [x] T015 [P] `backend/app/messages.py` failure catalogue (research R9) and `backend/tests/test_messages.py` (every type states what happened, whether an answer was produced, and the next step)
 - [ ] T016 `backend/app/agent/model.py`:
   - the `Model` protocol (`complete(messages, tools) -> reply`)
   - `SarvamModel` (httpx; `api-subscription-key`; retry 429/5xx/timeouts with full-jitter backoff; no retry on 400/401/402/403/404; maps errors to catalogue types)
