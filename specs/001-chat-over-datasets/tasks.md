@@ -86,7 +86,7 @@ description: "Task list for 001-chat-over-datasets"
 **Independent test**: `pytest tests/test_rule.py tests/test_loop.py`, then the quickstart step 2 with the real model.
 
 ### Tests first
-- [ ] T026 [P] [US1] `backend/tests/test_rule.py` (graded): `check_playlist` with
+- [x] T026 [P] [US1] `backend/tests/test_rule.py` (graded): `check_playlist` with (written 2026-12-19: 25 tests. They fail on a placeholder until T029 ports the function, and pass against the original in `check_feasible.py`; D37)
   - a valid set
   - 27:59 and 30:01 (out), 28:00 and 30:00 (in, inclusive)
   - a duplicate artist

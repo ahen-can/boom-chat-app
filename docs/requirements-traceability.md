@@ -22,7 +22,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | F3 | "Users can ask a question, save it, and run it again as the data changes." | FR-019, FR-020, FR-023, FR-028 | data-model (`saved_questions`, `runs`) | T036–T040 | `test_cli.py`, demo | Planned |
 | F4 | "Choose a user and a dataset for your demo." | Assumptions (persona `asha_commutes`, music dataset) | R11 | T002 | `datasets/music/DATASET.md` | Built |
 | F5 | "We'll provide Sarvam model credits." | FR-009, FR-034 | R2, R13 | T016, T017 | Tests run with no key (SC-003) | Planned |
-| F6 | "Choose a question that fits your dataset and involves a rule you can verify." | FR-015, SC-001 | R3 (`submit_answer`), contracts/answer-schema | T026, T029 | `test_rule.py` | Planned |
+| F6 | "Choose a question that fits your dataset and involves a rule you can verify." | FR-015, SC-001 | R3 (`submit_answer`), contracts/answer-schema | T026, T029 | `test_rule.py` | In progress (step 4a: `test_rule.py` written, 25 tests; they pass once T029 ports the rule) |
 | F7 | "After a week of new listening history, you want a fresh playlist and you still want to see last week's." | FR-022, FR-024, FR-028 | D14 (runs keep a snapshot) | T039, T044 | Demo: both history entries | Planned |
 
 ## What to build
@@ -70,7 +70,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | ID | The brief says | Spec | Design | Tasks | Proof | Status |
 |---|---|---|---|---|---|---|
 | S1 | "Share a repository we can clone and the commands to start the app, run a saved question, and run the tests." | FR-032, FR-034 | quickstart | T050 | README | Planned |
-| S1a | "Include credit-free tests for your dataset rule, duplicate requests, and the concurrency limit." | FR-034, SC-003 | R13 (FakeModel) | T017, T019, T020, T026 | `pytest` with no key | Planned |
+| S1a | "Include credit-free tests for your dataset rule, duplicate requests, and the concurrency limit." | FR-034, SC-003 | R13 (FakeModel) | T017, T019, T020, T026 | `pytest` with no key | In progress (duplicate requests and the limit verified in step 3c; rule tests written in step 4a, pass after T029) |
 | S1b | "For the limit test, submit five distinct requests and use a fake model to hold two calls open. Check that all five runs are visible, that another call can start when one finishes, and that all five complete without ever exceeding two simultaneous calls." | SC-004 (corrected: now names all four checks), User Story 3 | R5, R13 | T020 | Four separate assertions in `test_concurrency.py` | Planned |
 | S2 | "Save and run a question in the client. Add a small, reproducible batch of records, then run the same question from the command line. Show both history entries and use the changed records to explain one difference you expected to see." | FR-033 | R11 (`add_batch.sql`: Wild Tides) | T040, T054 | Recording | Planned |
 | S3 | "Explain what the client and command share, where the concurrency limit is enforced, and how you recognize a retried request. If the service restarts during a model call, what will the user see, and could a second paid call occur? Describe one trade-off and one thing you deliberately left out." (one page maximum) | — | design bank → `docs/design-decisions.md`, decision log | T052 | The doc | Planned |
