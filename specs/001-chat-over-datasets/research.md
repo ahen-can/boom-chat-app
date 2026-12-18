@@ -94,7 +94,7 @@ Each entry gives the decision, why, and the alternatives considered. Provider fa
 - **Left out:** user accounts, quotas, an off-topic classifier.
 
 ## R11. Datasets
-- **`ds_music`:** S2's synthetic dataset, MIT, fixed seed. Timestamps relative to load time. `music.sql` is loaded by `db/init` only when the volume is empty (Postgres image semantics). Demo batch: `add_batch.sql`; expected difference: artist 251 "Wild Tides" becomes eligible.
+- **`ds_music`:** The synthetic dataset built in the research phase, MIT, fixed seed. Timestamps relative to load time. `music.sql` is loaded by `db/init` only when the volume is empty (Postgres image semantics). Demo batch: `add_batch.sql`; expected difference: artist 251 "Wild Tides" becomes eligible.
 - **`ds_pagila`:** Pagila v3.1.0 (commit fef9675). Vendored schema (52 KB) and data (3.0 MB) with its LICENSE. Loaded by `attach-dataset pagila` as the image superuser into its own database. `OWNER TO postgres` lines therefore work. `reader` gets SELECT afterwards.
 
 ## R12. Frontend

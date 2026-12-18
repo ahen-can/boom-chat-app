@@ -119,7 +119,7 @@ db/
     ├── 00-roles-and-dbs.sh  # app + ds_music databases, reader/app roles
     └── 10-music.sh          # loads datasets/music/music.sql into ds_music, grants reader
 datasets/
-├── music/                   # synthetic dataset (from S2): generate.py, music.sql, add_batch.sql, DATASET.md
+├── music/                   # synthetic dataset (built in the research phase): generate.py, music.sql, add_batch.sql, DATASET.md
 └── pagila/                  # vendored v3.1.0 schema + data + LICENSE.txt
 mcp/
 ├── Dockerfile

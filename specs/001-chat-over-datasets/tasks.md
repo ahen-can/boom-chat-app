@@ -15,7 +15,7 @@ description: "Task list for 001-chat-over-datasets"
 ## Phase 1: Setup
 
 - [ ] T001 Create the repo layout from plan.md; add `.env.example` (`SARVAM_API_KEY`, `MODEL_ID=deepseekv4.1-flash-1017`, `MAX_MODEL_CALLS=2`, `POSTGRES_PASSWORD`, `READER_PASSWORD`, `APP_DB_PASSWORD`) and extend `.gitignore`
-- [ ] T002 [P] Copy S2's dataset into `datasets/music/` (generate.py, music.sql, add_batch.sql, check_feasible.py, DATASET.md)
+- [ ] T002 [P] Bring the music dataset built in the research phase (generator, SQL files, rule checker, notes) into `datasets/music/` (generate.py, music.sql, add_batch.sql, check_feasible.py, DATASET.md)
 - [ ] T003 [P] Vendor Pagila v3.1.0 (`pagila-schema.sql`, `pagila-data.sql`, `LICENSE.txt`, `SOURCE.md` with commit fef9675 and checksums) into `datasets/pagila/`
 - [ ] T004 [P] `backend/pyproject.toml` (fastapi, uvicorn, httpx, psycopg[binary,pool], mcp, pytest, pytest-asyncio) with console scripts for the CLI commands; `backend/Dockerfile` (python:3.13-slim + postgresql-client)
 - [ ] T005 [P] `mcp/pyproject.toml` (mcp, psycopg[binary], sqlglot) and `mcp/Dockerfile`
@@ -99,7 +99,7 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T028 [P] [US1] `backend/tests/test_sse.py`: events stream in order; reconnecting with `Last-Event-ID` replays only the missed events; the stream ends at a terminal state
 
 ### Implementation
-- [ ] T029 [US1] `backend/app/rules/playlist.py` (port S2's pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`)
+- [ ] T029 [US1] `backend/app/rules/playlist.py` (port the research-phase pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`)
 - [ ] T030 [US1] `backend/app/agent/tools.py`: MCP client (streamable HTTP) that lists the MCP tools and converts them to Chat Completions `tools`; local `submit_answer` and `ask_user_clarification` schemas per contracts/answer-schema.md
 - [ ] T031 [US1] `backend/app/agent/prompts.py`: a stable system prompt with:
   - role and scope (decline off-topic)
