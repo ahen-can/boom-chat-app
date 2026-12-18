@@ -55,13 +55,13 @@ description: "Task list for 001-chat-over-datasets"
 **Independent test**: `docker compose run --rm backend pytest tests/test_idempotency.py tests/test_concurrency.py`
 
 ### Tests first (must fail before implementation)
-- [ ] T019 [P] [US3] `backend/tests/test_idempotency.py`:
+- [x] T019 [P] [US3] `backend/tests/test_idempotency.py` (written 2026-12-18; fails as expected until T021–T025). Also checks the model is called once per key, and that the guarantee survives a restart:
   - two concurrent `POST /api/runs` with the same key → one run, both 200/202 with the same id
   - a retry after completion → same run, with its answer
   - same key, different body → 422
   - a new key for the same saved question → a new run
   - missing key → 400
-- [ ] T020 [P] [US3] `backend/tests/test_concurrency.py`, with `MAX_MODEL_CALLS=2` and `FakeModel` gated:
+- [x] T020 [P] [US3] `backend/tests/test_concurrency.py` (written 2026-12-18; fails as expected until T021–T025). Checks the gate's counters and FakeModel's own counters, and that the 3 queued runs log `waiting_for_model`. With `MAX_MODEL_CALLS=2` and `FakeModel` gated:
   - submit 5 distinct runs → `GET /api/runs` lists all 5 in non-terminal states
   - `gate.in_flight == 2` and `waiting == 3`
   - release one call → within 1 s a third call starts

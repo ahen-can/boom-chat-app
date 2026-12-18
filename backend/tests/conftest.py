@@ -34,3 +34,19 @@ async def app_conn():
     finally:
         await conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
         await conn.close()
+
+
+@pytest.fixture
+async def fresh_schema():
+    """The name of a new, empty schema in the `app` database, dropped after the test.
+    Pass it to harness.running_app() (twice, to simulate a restart over the same history)."""
+    if not APP_DSN:
+        pytest.skip("needs the Compose database (APP_DSN)")
+    schema = f"test_{uuid.uuid4().hex[:12]}"
+    async with await psycopg.AsyncConnection.connect(APP_DSN, autocommit=True) as conn:
+        await conn.execute(f'CREATE SCHEMA "{schema}"')
+    try:
+        yield schema
+    finally:
+        async with await psycopg.AsyncConnection.connect(APP_DSN, autocommit=True) as conn:
+            await conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')

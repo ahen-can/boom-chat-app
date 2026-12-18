@@ -48,6 +48,11 @@ def tool_reply(name: str, arguments: dict[str, Any] | None = None, *, note: str 
     )
 
 
+def answer_reply(headline: str = "Done.") -> ModelReply:
+    """The model ends the run by calling submit_answer (contracts/answer-schema.md)."""
+    return tool_reply("submit_answer", {"headline": headline, "kind": "other"})
+
+
 # ---------------------------------------------------------------- the fake model
 
 
