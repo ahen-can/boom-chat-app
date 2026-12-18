@@ -1,6 +1,7 @@
 # HTTP API contract (backend, port 8000)
 
 All JSON. Run-creation endpoints **require** the `Idempotency-Key` header.
+Errors are `{"error": "<code>", "message": "<one sentence>"}`, except FastAPI's own body-validation errors (422 `{"detail": [...]}`).
 
 ## Runs
 ### `POST /api/runs`
@@ -8,13 +9,14 @@ Body: `{ "question": str, "dataset": str, "rule": obj|null, "origin": "web"|"cli
 - **202** `{run}`: created, status `queued`
 - **200** `{run}`: same key and same body seen before; returns the original run (its result too, once finished)
 - **422**: same key with a different body (`{"error":"idempotency_key_reused"}`), or validation failure
-- **400**: missing `Idempotency-Key`
+- **422**: `{"error":"unknown_dataset"}` when the dataset isn't attached
+- **400**: missing, empty or over-200-character `Idempotency-Key` (`{"error":"missing_idempotency_key"}`)
 
 ### `POST /api/questions/{id}/runs`
-Body: `{ "origin": "web"|"cli" }`. Same responses. Runs the saved question's current text, dataset and rule.
+Body: `{ "origin": "web"|"cli" }`. Same responses. Runs the saved question's current text, dataset and rule. **404** `question_not_found`. The request hash covers `{saved_question_id, origin}`, so a retry still matches if the question's text was edited in between.
 
 ### `GET /api/runs?limit=50&question_id=`
-`{ runs: [run summary] }`, newest first. Includes `status`, `created_at`, `finished_at`, `origin`, the answer headline or failure message.
+`{ runs: [run object] }`, newest first: each is the run object below (the answer's headline is `answer.headline`, a failure's text is `failure.message`), without the events.
 
 ### `GET /api/runs/{id}`
 The full run: answer, rule_check, failure, and every event.
@@ -40,11 +42,13 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
 ## Status
 Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.
 
-Added in Phase 3 (once the gate and runs exist): `model_gate: {limit, in_flight, waiting, peak}` and `runs: {queued, running, waiting_for_model, needs_clarification}`.
+Added in Phase 3 (built): `model_gate: {limit, in_flight, waiting, peak}` and `runs: {queued, running, waiting_for_model, needs_clarification}` (counts of unfinished runs).
 
-## Run object (summary)
+## Run object
+`tokens` is `{}` until the first model call returns.
 ```json
 { "id": "uuid", "status": "running", "origin": "cli", "question": "...", "dataset": "music",
   "saved_question_id": 1, "created_at": "...", "started_at": "...", "finished_at": null,
-  "answer": null, "rule_check": null, "failure": null, "model_calls": 2 }
+  "rule": null, "answer": null, "rule_check": null, "failure": null, "model_calls": 2,
+  "tokens": {"prompt": 1840, "completion": 310, "cached": 512} }
 ```

@@ -4,13 +4,13 @@ On start (the "lifespan"):
   1. open the connection pool to the app database
   2. apply schema.sql (safe to repeat)
   3. create the Sarvam model client
-On stop: close them.
+  4. create the model-call gate (MAX_MODEL_CALLS slots) and the run executor
+On stop: cancel unfinished runs, then close the rest.
 
 Routes so far:
-  GET /api/status   a health report (database, MCP server, model key present, limits)
+  /api/runs, /api/questions/{id}/runs   runs (api/runs.py)
+  GET /api/status   a health report (database, MCP server, model key, limits, gate, runs)
   GET /             the web client (static files from app/static)
-
-The run, question and dataset routes are added in later steps (api/*.py).
 """
 
 from __future__ import annotations
@@ -27,10 +27,13 @@ from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from psycopg_pool import AsyncConnectionPool
 
+from app.agent.gate import ModelGate
 from app.agent.model import Model, SarvamModel
+from app.api.runs import router as runs_router
 from app.config import Settings, load_settings
 from app.db import apply_schema, make_pool
 from app.redact import Redactor
+from app.runs.executor import Executor
 
 STATUS_CHECK_TIMEOUT = 3.0  # seconds; the status page must answer quickly even if a part is down
 
@@ -50,6 +53,8 @@ class AppContext:
     pool: AsyncConnectionPool
     model: Model
     redact: Redactor
+    gate: ModelGate
+    executor: Executor
 
 
 def create_app(settings: Settings | None = None, *, model: Model | None = None) -> FastAPI:
@@ -66,15 +71,20 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None) 
         the_model = model or SarvamModel(
             settings.sarvam_api_key, settings.model_id, base_url=settings.sarvam_base_url
         )
-        app.state.ctx = AppContext(settings, pool, the_model, Redactor.from_settings(settings))
+        redact = Redactor.from_settings(settings)
+        gate = ModelGate(settings.max_model_calls)  # one gate for the whole backend: web and CLI runs share it
+        executor = Executor(pool, the_model, gate, redact)
+        app.state.ctx = AppContext(settings, pool, the_model, redact, gate, executor)
         try:
             yield
         finally:
+            await executor.shutdown()
             if owns_model:
                 await the_model.aclose()
             await pool.close()
 
     app = FastAPI(title="boom chat over datasets", version=_version(), lifespan=lifespan)
+    app.include_router(runs_router)
 
     @app.get("/api/status")
     async def status(request: Request) -> dict[str, Any]:
@@ -94,6 +104,8 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None) 
                 "max_model_calls": ctx.settings.max_model_calls,
                 "max_steps_per_run": ctx.settings.max_steps,
             },
+            "model_gate": ctx.gate.snapshot(),
+            "runs": database.pop("runs", {}),
         }
         if not ctx.settings.has_api_key:
             body["hint"] = "Put SARVAM_API_KEY in .env and restart with `docker compose up`."
@@ -111,7 +123,12 @@ async def _check_database(ctx: AppContext) -> dict[str, Any]:
             async with ctx.pool.connection() as conn:
                 cur = await conn.execute("SELECT count(*) AS n FROM saved_questions")
                 n = (await cur.fetchone())["n"]
-        return {"ok": True, "saved_questions": n}
+                cur = await conn.execute(
+                    "SELECT status, count(*) AS n FROM runs WHERE status IN "
+                    "('queued', 'running', 'waiting_for_model', 'needs_clarification') GROUP BY status")
+                active = {r["status"]: r["n"] for r in await cur.fetchall()}
+        runs = {s: active.get(s, 0) for s in ("queued", "running", "waiting_for_model", "needs_clarification")}
+        return {"ok": True, "saved_questions": n, "runs": runs}
     except Exception as e:  # report, don't crash the status page
         return {"ok": False, "error": f"{type(e).__name__}: {e}"[:300]}
 
