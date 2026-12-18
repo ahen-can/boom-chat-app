@@ -26,8 +26,8 @@ ID prefixes come from the brief's sections: **F** = framing, **B** = build requi
 
 | ID | The brief asks | Spec | Design | Tasks | Proof | Status |
 |---|---|---|---|---|---|---|
-| B1 | One SQL or NoSQL technology | FR-001 | plan: Postgres 16 | T006–T008 | `docker-compose.yml` | Planned |
-| B2 | A shareable dataset of at least 1,000 records, loaded on first startup | FR-002 | R11; init scripts run only on an empty volume | T002, T008 | 7,810 rows; restart does not reload | Planned |
+| B1 | One SQL or NoSQL technology | FR-001 | plan: Postgres 16 | T006–T008 | `docker-compose.yml` | Built |
+| B2 | A shareable dataset of at least 1,000 records, loaded on first startup | FR-002 | R11; init scripts run only on an empty volume | T002, T008 | 7,810 rows; restart does not reload | Verified (step 2a) |
 | B3 | A command or UI flow to attach a second dataset | FR-003 | R11 (Pagila, one DB per dataset), contracts/cli `attach-dataset` | T003, T047 | Run `attach-dataset pagila`, then ask a question about it | Planned |
 | B4 | Discover tables, fields and types automatically | FR-004 | R8, contracts/mcp-tools (`list_tables`, `describe_table`) | T010, T042 | `test_renamed_fields.py` | Planned |
 | B5 | Work with different field names without code edits or a schema | FR-005 | R8; rule check uses the model's `field_mapping` | T029, T048 | `test_renamed_fields.py` | Planned |
@@ -59,7 +59,7 @@ ID prefixes come from the brief's sections: **F** = framing, **B** = build requi
 | ID | The brief asks | Spec | Design | Tasks | Proof | Status |
 |---|---|---|---|---|---|---|
 | C1 | We choose where processing lives and what the two entry points share | FR-020, Principle III | plan: backend owns everything; UI and CLI are both HTTP clients | T025, T038 | Design-decisions doc, question 1 | Planned |
-| C2 | Docker Compose for the backend | FR-032 | plan structure | T006 | `docker-compose.yml` | Planned |
+| C2 | Docker Compose for the backend | FR-032 | plan structure | T006 | `docker-compose.yml` | Built |
 | C3 | One command from a fresh clone (with prerequisites and `SARVAM_API_KEY`) | FR-032, SC-002 | quickstart | T050, T051 | Fresh-clone check | Planned |
 
 ## Submission

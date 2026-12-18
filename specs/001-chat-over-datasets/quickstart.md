@@ -14,7 +14,7 @@
    - The answer leads with the playlist, each pick has a reason, and the rule check passes (28–30 min, last 30 days, unique artists).
 3. **CLI with the client closed:**
    ```bash
-   docker compose exec backend add-batch
+   docker compose exec db /admin/add-batch.sh
    docker compose exec backend run-question 1
    ```
    Expected:
@@ -24,7 +24,7 @@
    - two entries for question 1 in `list-runs` and in the client history
 4. **Second dataset:**
    ```bash
-   docker compose exec backend attach-dataset pagila
+   docker compose exec db /admin/attach-dataset.sh pagila
    ```
    Then ask "Which 3 film categories earned the most rental revenue?". Expected: a labeled table with currency units.
 5. **Restarts:**

@@ -15,8 +15,11 @@ services:
       - pgdata:/var/lib/postgresql/data        # history and datasets survive restarts
       - ./db/init:/docker-entrypoint-initdb.d:ro  # runs only when the volume is empty
       - ./datasets:/datasets:ro
+      - ./db/admin:/admin:ro                    # admin commands run here, as the superuser
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      # -h 127.0.0.1: during first-start setup Postgres listens only on a local socket,
+      # so this stays "unhealthy" until the init scripts have finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
       interval: 2s
       timeout: 3s
       retries: 60
@@ -42,11 +45,6 @@ services:
       READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}
       MCP_URL: http://mcp:8001/mcp
       API_URL: http://localhost:8000
-      # Admin commands only (attach-dataset, add-batch); never used by the request path.
-      POSTGRES_ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/postgres
-      DATASETS_DIR: /datasets
-    volumes:
-      - ./datasets:/datasets:ro
     depends_on:
       db:
         condition: service_healthy

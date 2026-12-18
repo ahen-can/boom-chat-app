@@ -1,7 +1,4 @@
 FROM python:3.13-slim
-# psql is needed by the admin commands that load SQL files (attach-dataset, add-batch).
-RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client \
-    && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
 COPY pyproject.toml ./
 COPY app ./app

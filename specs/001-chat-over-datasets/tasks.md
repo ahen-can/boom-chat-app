@@ -26,8 +26,8 @@ description: "Task list for 001-chat-over-datasets"
 
 ## Phase 2: Foundational (blocks every story)
 
-- [ ] T007 `db/init/00-roles-and-dbs.sh`: create databases `app` and `ds_music`, role `app_user` (owns `app`), role `reader` (LOGIN, no other privileges)
-- [ ] T008 `db/init/10-music.sh`: load `music.sql` into `ds_music` in one transaction; grant `reader` CONNECT and SELECT on all tables; revoke CREATE on public
+- [x] T007 `db/init/00-roles-and-dbs.sh`: create databases `app` and `ds_music`, role `app_user` (owns `app`), role `reader` (LOGIN, no other privileges)
+- [x] T008 `db/init/10-music.sh`: load `music.sql` into `ds_music` in one transaction; grant `reader` CONNECT and SELECT on all tables; revoke CREATE on public
 - [ ] T009 [P] `mcp/sqlguard.py`: sqlglot single-SELECT validator; `mcp/tests/test_sqlguard.py` (INSERT, `;` chaining, CTE with DML, comments → rejected; SELECT/WITH/UNION → allowed)
 - [ ] T010 `mcp/server.py`: FastMCP server with `list_datasets`, `list_tables`, `describe_table`, `run_query` per contracts/mcp-tools.md (READ ONLY transaction, 5 s timeout, 200-row cap, errors with credentials stripped)
 - [ ] T011 [P] `mcp/tests/test_readonly.py` (needs db): a write via `run_query` fails even if the guard is bypassed (the role has no rights); `pg_sleep(10)` times out
@@ -130,7 +130,7 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T037 [US2] `backend/app/api/questions.py`: `POST`/`GET /api/questions` (rule validation)
 - [ ] T038 [US2] `backend/app/cli.py`: `run-question`, `list-runs`, `show-run`, `list-questions` (httpx; same-key retry with backoff; SSE follow with `Last-Event-ID`)
 - [ ] T039 [US2] Client: Save button, saved-questions list with Run, history list (time, origin, status, headline or failure) and the run detail view with its stored trace
-- [ ] T040 [US2] `add-batch` admin command (applies `add_batch.sql` once; refuses re-apply)
+- [ ] T040 [US2] `db/admin/add-batch.sh` (runs in the `db` container; applies `add_batch.sql` once; refuses re-apply)
 
 ## Phase 6: User Story 4, clarification (P2)
 
@@ -154,7 +154,7 @@ description: "Task list for 001-chat-over-datasets"
 
 ## Phase 8: User Story 5, attach the second dataset (P2)
 
-- [ ] T047 [US5] `attach-dataset pagila` admin command (create `ds_pagila`, load the vendored files with psql as the superuser, grant `reader`, register the dataset, refresh the profile)
+- [ ] T047 [US5] `db/admin/attach-dataset.sh pagila` (runs in the `db` container: create `ds_pagila`, load the vendored files, grant `reader` SELECT); the backend registers it on its next dataset listing and builds the profile
 - [ ] T048 [P] [US5] `backend/tests/test_renamed_fields.py` (db): a copy of the music tables with renamed columns → discovery and `verify` pass with the mapping only
 - [ ] T049 [US5] Real-model check on Pagila (the comparison question → labeled table with units)
 
@@ -165,6 +165,7 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T052 `docs/design-decisions.md`: one page answering the brief's questions (cut down from the design bank)
 - [ ] T053 `docs/research/deepseek-on-sarvam.md`: the probe findings and scripts
 - [ ] T054 Demo script plus 2–3 minute recording: save and run in the client → add-batch → CLI run → both history entries → explain the Wild Tides difference
+- [ ] T057 `docs/architecture.md`: an architecture map and a process map (one run from click to answer) in Mermaid, for the demo and the interview
 - [ ] T055 [P] Optional: `evals/` with about 20 real-model questions, automatic checks and a dated report
 - [ ] T056 Export and clean the agent transcripts into `docs/sessions/` (credentials and unrelated personal info removed)
 

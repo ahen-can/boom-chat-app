@@ -70,7 +70,7 @@ A named Docker volume keeps it across restarts.
 | Brief item | Spec | Where it lives |
 |---|---|---|
 | One DB tech; ≥1,000 records loaded on first startup | FR-001, FR-002 | `db/init` scripts → `ds_music` (7,810 rows), loaded once by the Postgres entrypoint |
-| Attach a second dataset | FR-003 | CLI `attach-dataset pagila` → loads vendored Pagila into `ds_pagila`, grants `reader`, triggers discovery |
+| Attach a second dataset | FR-003 | Admin script `db/admin/attach-dataset.sh pagila` (in the `db` container) → loads vendored Pagila into `ds_pagila`, grants `reader`, triggers discovery |
 | Discover tables, fields, types; different names work | FR-004, FR-005 | `mcp` `list_tables` / `describe_table`; backend profile cache; rule check takes the answer's field mapping |
 | Clarify ambiguous fields | FR-006 | Discovery flags; `ask_user_clarification` tool; `clarifications` table injected into the prompt |
 | Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤12 steps); `rules/verify.py` re-queries via the read-only path |
@@ -85,7 +85,7 @@ A named Docker volume keeps it across restarts.
 | ≤2 model calls; configurable; accept all 5 | FR-029–FR-031 | `ModelGate`; `MAX_MODEL_CALLS`; 202 + queued status; backoff |
 | Docker Compose; one command | FR-032 | `docker-compose.yml` |
 | README; credit-free tests | FR-034, SC-003–SC-005 | `README.md`; `backend/tests/` |
-| Demo batch | FR-033 | CLI `add-batch` |
+| Demo batch | FR-033 | Admin script `db/admin/add-batch.sh` (in the `db` container) |
 | Design doc; transcripts | (submission) | `docs/design-decisions.md`; `docs/sessions/` |
 
 ## Project Structure
@@ -140,7 +140,7 @@ backend/
 │   ├── rules/               # playlist.py (check_playlist), verify.py (re-query via read-only path)
 │   ├── redact.py
 │   ├── messages.py          # failure-message catalogue
-│   ├── cli.py               # run-question, list-runs, show-run, list-questions, attach-dataset, add-batch
+│   ├── cli.py               # run-question, list-runs, show-run, list-questions
 │   └── static/              # index.html, app.js, styles.css
 └── tests/
     ├── fakes.py             # FakeModel, FakeTools

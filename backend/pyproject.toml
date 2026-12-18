@@ -20,8 +20,6 @@ run-question = "app.cli:run_question_main"
 list-runs = "app.cli:list_runs_main"
 show-run = "app.cli:show_run_main"
 list-questions = "app.cli:list_questions_main"
-attach-dataset = "app.admin:attach_dataset_main"
-add-batch = "app.admin:add_batch_main"
 
 [build-system]
 requires = ["setuptools>=75"]

@@ -8,7 +8,7 @@ Installed in the backend image. Invoked from the host as `docker compose exec ba
 | `list-runs [--limit N] [--question ID]` | Table of runs: time, origin, status, headline or failure | 0 |
 | `show-run <run-id>` | Full answer, rule check, failure and trace | 0 / 1 if not found |
 | `list-questions` | Saved questions with IDs and last run status | 0 |
-| `attach-dataset pagila` | **Admin:** creates `ds_pagila` as the DB superuser, loads the vendored schema and data, grants `reader`, then calls `POST /api/datasets/pagila/refresh` | 0 / 1 |
-| `add-batch` | **Admin:** applies `datasets/music/add_batch.sql` to `ds_music` (fails if already applied) | 0 / 1 |
+| `attach-dataset pagila` | **Admin, runs in the `db` container** (`docker compose exec db /admin/attach-dataset.sh pagila`): creates `ds_pagila`, loads the vendored schema and data, grants `reader` SELECT. The backend picks the new dataset up the next time datasets are listed (it asks the MCP server, which lists `ds_*` databases). | 0 / 1 |
+| `add-batch` | **Admin, runs in the `db` container** (`docker compose exec db /admin/add-batch.sh`): applies `datasets/music/add_batch.sql` to `ds_music` (fails if already applied) | 0 / 1 |
 
-Admin commands use `POSTGRES_ADMIN_URL`, which is available only inside the backend container. They are data-setup tools, not part of the run path.
+Admin commands live in `db/admin/` and run inside the `db` container, which already has superuser access through its local socket. The backend never holds the superuser password. They are data-setup tools, not part of the run path.

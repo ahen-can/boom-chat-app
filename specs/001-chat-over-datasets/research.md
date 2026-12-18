@@ -109,3 +109,9 @@ Each entry gives the decision, why, and the alternatives considered. Provider fa
   - `test_concurrency.py`: `MAX_MODEL_CALLS=2`, FakeModel gated by events. 5 distinct POSTs → all 5 listed with non-terminal status, `in_flight == 2` and `waiting == 3`, release one → a third call starts, release all → 5 succeeded and `peak == 2`.
 - **Supporting:** recovery after a simulated restart, redaction with a planted secret, MCP read-only rejection (an INSERT, two statements, a timeout), failure-message coverage.
 - **Optional evals:** about 20 questions with automatic checks (rule pass, execution-match vs a reference SQL, clarification triggered, no secrets) and a dated report. Backing: Hamel Husain, "Your AI Product Needs Evals".
+
+## Sources checked during implementation
+
+- **MCP Python SDK 2.x.** PyPI lists `mcp` 2.3.0 (https://pypi.org/project/mcp/). In 2.x, `FastMCP` is renamed `MCPServer` and transport settings moved to `run()` and the app methods: see the migration guide, https://py.sdk.modelcontextprotocol.io/v2/migration/. Source: https://github.com/modelcontextprotocol/python-sdk. We checked the installed package's signatures with `inspect` before writing the server.
+- **Postgres first-start scripts.** The official image runs `/docker-entrypoint-initdb.d/*` only on an empty data directory (https://hub.docker.com/_/postgres, "Initialization scripts"). During that phase the server listens only on a local socket, so the health check uses `-h 127.0.0.1` and reports healthy only after the scripts finish.
+- **Roles and privileges.** https://www.postgresql.org/docs/16/sql-grant.html and https://www.postgresql.org/docs/16/sql-createrole.html. `reader` has three independent layers: SELECT-only grants, `default_transaction_read_only = on` and `statement_timeout = 5s`. The MCP server adds a fourth (a READ ONLY transaction) and a fifth (the sqlglot single-SELECT check).
