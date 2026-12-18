@@ -99,6 +99,7 @@ description: "Task list for 001-chat-over-datasets"
   - the step cap → `step_limit` failure
   - raw tool-call text → failed step
   - `reasoning_content` kept within the run
+  - a reply cut off by `max_tokens` (`finish_reason: "length"`, no text and no tool call) is never taken as an answer. Found in the Phase 2 laptop check: with `max_tokens=64` the model spent every token on its reasoning and returned `content: None`, billed, with no error
 - [ ] T028 [P] [US1] `backend/tests/test_sse.py`: events stream in order; reconnecting with `Last-Event-ID` replays only the missed events; the stream ends at a terminal state
 
 ### Implementation
