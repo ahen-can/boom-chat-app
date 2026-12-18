@@ -38,7 +38,9 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
 - `POST /api/datasets/{name}/refresh` → rebuilds the profile (used by `attach-dataset`)
 
 ## Status
-`GET /api/status` → `{ model_gate: {limit, in_flight, waiting, peak}, runs: {queued, running, waiting_for_model, needs_clarification} }`
+Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.
+
+Added in Phase 3 (once the gate and runs exist): `model_gate: {limit, in_flight, waiting, peak}` and `runs: {queued, running, waiting_for_model, needs_clarification}`.
 
 ## Run object (summary)
 ```json

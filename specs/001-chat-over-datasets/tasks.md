@@ -29,7 +29,7 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T007 `db/init/00-roles-and-dbs.sh`: create databases `app` and `ds_music`, role `app_user` (owns `app`), role `reader` (LOGIN, no other privileges)
 - [x] T008 `db/init/10-music.sh`: load `music.sql` into `ds_music` in one transaction; grant `reader` CONNECT and SELECT on all tables; revoke CREATE on public
 - [x] T009 [P] `mcp/sqlguard.py`: sqlglot single-SELECT validator; `mcp/tests/test_sqlguard.py` (INSERT, `;` chaining, CTE with DML, comments → rejected; SELECT/WITH/UNION → allowed)
-- [x] T010 `mcp/server.py`: FastMCP server with `list_datasets`, `list_tables`, `describe_table`, `run_query` per contracts/mcp-tools.md (READ ONLY transaction, 5 s timeout, 200-row cap, errors with credentials stripped)
+- [x] T010 `mcp/server.py`: MCP server (`MCPServer`, the SDK 2.x name for what 1.x called FastMCP) with `list_datasets`, `list_tables`, `describe_table`, `run_query` per contracts/mcp-tools.md (READ ONLY transaction, 5 s timeout, 200-row cap, errors with credentials stripped)
 - [x] T011 [P] `mcp/tests/test_readonly.py` (needs db): a write via `run_query` fails even if the guard is bypassed (the role has no rights); `pg_sleep(10)` times out
 - [x] T012 `backend/app/config.py` (settings from env) and `backend/app/db.py` (async pool; applies `schema.sql` idempotently at startup)
 - [x] T013 `backend/app/schema.sql` per data-model.md (datasets, dataset_profiles, clarifications, saved_questions, runs with a UNIQUE idempotency_key, run_events); seed dataset `music` and saved question #1 (the playlist question with its rule)
@@ -42,9 +42,11 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T017 `backend/tests/fakes.py`:
   - `FakeModel` (scripted replies, an optional `asyncio.Event` gate per call, `in_flight`/`peak` counters)
   - `FakeTools` (canned tool results)
-- [x] T018 `backend/app/main.py`: FastAPI app, lifespan (pool, schema, recovery hook), `/api/status`, static mount at `/`
+- [x] T018 `backend/app/main.py`: FastAPI app, lifespan (pool, schema), `/api/status`, static mount at `/`. The recovery hook is not wired yet: it arrives with T045 (Phase 7), when there is something to recover
 
 **Checkpoint**: `docker compose up` starts all three services; `/api/status` answers; MCP `run_query` works as `reader` and rejects writes.
+
+**Checkpoint verified 2026-12-18** on a fresh clone of commit 23f1e6f, from an empty volume: one command started all three services in 22 s; `ds_music loaded: 7810 records` printed once and not again on restart; `/api/status` reported database and MCP ok (4 tools) and went `degraded` when MCP was stopped; with a key set it reported `api_key_configured: true` and the key appeared 0 times in the response and the logs; backend 80 tests and MCP 45 tests passed; `try_tools.py` listed the tools and had a DELETE refused; the `reader` locks held. Wording fixed during the audit: T010 (MCPServer), T018 (recovery hook moves to T045), contracts/http-api.md Status (health fields now, gate and run counts in Phase 3).
 
 ## Phase 3: User Story 3, reliable under retries and load (P1) 🎯 graded first
 
