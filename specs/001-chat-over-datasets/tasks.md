@@ -42,7 +42,7 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T017 `backend/tests/fakes.py`:
   - `FakeModel` (scripted replies, an optional `asyncio.Event` gate per call, `in_flight`/`peak` counters)
   - `FakeTools` (canned tool results)
-- [ ] T018 `backend/app/main.py`: FastAPI app, lifespan (pool, schema, recovery hook), `/api/status`, static mount at `/`
+- [x] T018 `backend/app/main.py`: FastAPI app, lifespan (pool, schema, recovery hook), `/api/status`, static mount at `/`
 
 **Checkpoint**: `docker compose up` starts all three services; `/api/status` answers; MCP `run_query` works as `reader` and rejects writes.
 
@@ -167,6 +167,7 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T053 `docs/research/deepseek-on-sarvam.md`: the probe findings and scripts
 - [ ] T054 Demo script plus 2–3 minute recording: save and run in the client → add-batch → CLI run → both history entries → explain the Wild Tides difference
 - [ ] T057 `docs/architecture.md`: an architecture map and a process map (one run from click to answer) in Mermaid, for the demo and the interview
+- [ ] T058 [P] Optional: make the model client provider-neutral for OpenAI-compatible APIs (base URL, chat path and auth header from settings), and document how to add an adapter for non-compatible APIs (e.g. a different message format). See decision-log note on model swapping.
 - [ ] T055 [P] Optional: `evals/` with about 20 real-model questions, automatic checks and a dated report
 - [ ] T056 Export and clean the agent transcripts into `docs/sessions/` (credentials and unrelated personal info removed)
 

@@ -62,7 +62,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | ID | The brief says | Spec | Design | Tasks | Proof | Status |
 |---|---|---|---|---|---|---|
 | C1 | "You choose where the processing lives and what the two entry points share." | FR-020, Principle III | plan: the backend owns everything; UI and CLI are both HTTP clients | T025, T038 | Design-decisions doc, question 1 | Planned |
-| C2 | "Use Docker Compose for the backend." | FR-032 | plan structure, D1 | T006 | `docker-compose.yml` | Built |
+| C2 | "Use Docker Compose for the backend." | FR-032 | plan structure, D1 | T006 | `docker-compose.yml` | Verified: all three services start with one command (Phase 2 checkpoint) |
 | C3 | "Once the documented prerequisites and SARVAM_API_KEY are in place, one command from a fresh clone should start the backend and make the client ready to open." | FR-032, SC-002 | quickstart, D1 | T050, T051 | Fresh-clone check | Planned |
 
 ## What to submit, and the interview
