@@ -50,3 +50,26 @@ async def fresh_schema():
     finally:
         async with await psycopg.AsyncConnection.connect(APP_DSN, autocommit=True) as conn:
             await conn.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+
+
+@pytest.fixture
+async def connect(fresh_schema):
+    """A function that opens a new autocommit connection to a fresh, migrated schema.
+    Several connections = several independent clients, so tests can race them for real."""
+    from psycopg.conninfo import make_conninfo
+
+    dsn = make_conninfo(APP_DSN, options=f"-c search_path={fresh_schema}")
+    opened: list[psycopg.AsyncConnection] = []
+
+    async def _connect() -> psycopg.AsyncConnection:
+        conn = await psycopg.AsyncConnection.connect(dsn, autocommit=True, row_factory=dict_row)
+        opened.append(conn)
+        return conn
+
+    first = await _connect()
+    await apply_schema(first)
+    try:
+        yield _connect
+    finally:
+        for conn in opened:
+            await conn.close()

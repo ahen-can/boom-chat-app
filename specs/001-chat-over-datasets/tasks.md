@@ -69,9 +69,9 @@ description: "Task list for 001-chat-over-datasets"
   - also: changing `MAX_MODEL_CALLS=3` → peak 3
 
 ### Implementation
-- [ ] T021 [US3] `backend/app/agent/gate.py`: `ModelGate` (semaphore plus `in_flight`/`waiting`/`peak`, async context manager, records a `waiting_for_model` event when it has to wait)
-- [ ] T022 [US3] `backend/app/runs/service.py`: `create_run()` with the request hash, `INSERT … ON CONFLICT (idempotency_key) DO NOTHING RETURNING`, fetch-existing, 422 on hash mismatch; enqueue on create
-- [ ] T023 [US3] `backend/app/runs/events.py`: `append_event()` (redact → insert with the next seq in the same transaction)
+- [x] T021 [US3] `backend/app/agent/gate.py`: `ModelGate` (semaphore plus `in_flight`/`waiting`/`peak`, async context manager, records a `waiting_for_model` event when it has to wait) (done 2026-12-18; tested alone in `tests/test_gate.py`. The `waiting_for_model` status and event are written by callbacks the executor supplies (T024), so the gate has no database code)
+- [x] T022 [US3] `backend/app/runs/service.py`: `create_run()` with the request hash, `INSERT … ON CONFLICT (idempotency_key) DO NOTHING RETURNING`, fetch-existing, 422 on hash mismatch; enqueue on create (done 2026-12-18; tested in `tests/test_run_service.py`. Starting the run is the route's job, after the transaction commits (T025))
+- [x] T023 [US3] `backend/app/runs/events.py`: `append_event()` (redact → insert with the next seq in the same transaction) (done 2026-12-18; the run's row is locked while numbering, so simultaneous writers never share a number; tested in `tests/test_events.py`)
 - [ ] T024 [US3] `backend/app/runs/executor.py`: asyncio task per run; status transitions per the data-model state machine; every model call wrapped in `ModelGate`
 - [ ] T025 [US3] `backend/app/api/runs.py`: `POST /api/runs`, `POST /api/questions/{id}/runs`, `GET /api/runs`, `GET /api/runs/{id}` per contracts/http-api.md; dependency injection so tests can supply FakeModel and FakeTools
 
