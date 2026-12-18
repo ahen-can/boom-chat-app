@@ -33,7 +33,9 @@ async def main():
             tools = await session.list_tools()
             print("Tools offered by the server:")
             for t in tools.tools:
-                print(f"  - {t.name}  readOnlyHint={t.annotations.read_only_hint if t.annotations else None}")
+                ro = t.annotations.read_only_hint if t.annotations else None
+                # Python attribute: read_only_hint. On the wire (MCP JSON) it is "readOnlyHint".
+                print(f"  - {t.name}  read-only hint: {ro}")
             show("list_datasets", await session.call_tool("list_datasets", {}))
             show("list_tables music", await session.call_tool("list_tables", {"dataset": "music"}))
             show("describe_table tracks", await session.call_tool("describe_table", {"dataset": "music", "table": "tracks"}))
