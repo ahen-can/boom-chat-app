@@ -10,7 +10,7 @@ A chat app where users ask questions about a Postgres dataset; DeepSeek V4.1 Fla
 - One FastAPI backend owns everything: the hand-written agent loop, a semaphore around each model call, idempotent run creation backed by a Postgres UNIQUE constraint, durable runs and trace events, the SSE live trace, saved questions, clarifications and a code-level rule check.
 - The web client (static HTML/JS served by the backend) and the CLI (`run-question` etc.) are thin clients of the same HTTP API.
 - Docker Compose starts `db`, `mcp` and `backend` with one command.
-- The bundled dataset is the synthetic listening history; Pagila v3.1.0 is the attachable second dataset.
+- The bundled dataset is the synthetic listening history; Pagila v3.1.0 is the bundled example of an attachable dataset; reviewers can attach their own PostgreSQL dumps with the same command.
 
 ## Technical Context
 
@@ -70,7 +70,7 @@ A named Docker volume keeps it across restarts.
 | Brief item | Spec | Where it lives |
 |---|---|---|
 | One DB tech; ≥1,000 records loaded on first startup | FR-001, FR-002 | `db/init` scripts → `ds_music` (7,810 rows), loaded once by the Postgres entrypoint |
-| Attach a second dataset | FR-003 | Admin script `db/admin/attach-dataset.sh pagila` (in the `db` container) → loads vendored Pagila into `ds_pagila`, grants `reader`, triggers discovery |
+| Attach another dataset (any PostgreSQL dump; Pagila bundled) | FR-003 | Admin script `db/admin/attach-dataset.sh <name> <file.sql>` or `… pagila` (in the `db` container) → loads it into `ds_<name>`, grants `reader`, triggers discovery |
 | Discover tables, fields, types; different names work | FR-004, FR-005 | `mcp` `list_tables` / `describe_table`; backend profile cache; rule check takes the answer's field mapping |
 | Clarify ambiguous fields | FR-006 | Discovery flags; `ask_user_clarification` tool; `clarifications` table injected into the prompt |
 | Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤12 steps); `rules/verify.py` re-queries via the read-only path |

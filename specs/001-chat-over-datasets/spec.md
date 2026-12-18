@@ -11,7 +11,7 @@
 - Example: "Make me a playlist for my 30-minute commute using songs I played in the last 30 days. Use each artist at most once." After a week of new listening, the user wants a fresh playlist and still wants to see last week's.
 - Requirements:
   - one SQL/NoSQL technology with a bundled ≥1,000-record dataset loaded on first startup
-  - a way to attach a second dataset; automatic schema discovery; clarification on ambiguous fields
+  - a command to attach further datasets, including the reviewer's own; automatic schema discovery; clarification on ambiguous fields
   - one frontend; read-only dataset tools via MCP; DeepSeek V4.1 Flash via Sarvam Token Factory
   - answer-first results with labeled values and units; a live, inspectable, redacted trace kept in history
   - saved questions runnable from the UI and from a CLI command while the frontend is closed
@@ -102,18 +102,19 @@ The track duration column is named `length`, with no unit. Plays have both `play
 
 ---
 
-### User Story 5 - Attach a second dataset with different field names (Priority: P2)
+### User Story 5 - Attach another dataset, including the reviewer's own, with different field names (Priority: P2)
 
-A reviewer attaches a second dataset (Pagila, a DVD-rental database) with one command. Its tables, fields and types are discovered automatically. Questions about it work without editing code or writing a schema.
+A reviewer attaches another dataset with one command: either the bundled example (Pagila, a DVD-rental database) or their own PostgreSQL dump. Its tables, fields and types are discovered automatically. Questions about it work without editing code or writing a schema.
 
 **Why this priority**: Required by the brief. Proves nothing is hardcoded.
 
-**Independent Test**: Run the attach command, then ask "Which 3 film categories earned the most rental revenue?" The answer is a labeled table with currency units. Separately, renaming a column in the bundled dataset still lets the playlist question and its rule check work.
+**Independent Test**: Run the attach command for Pagila, then ask "Which 3 film categories earned the most rental revenue?" The answer is a labeled table with currency units. Separately, attach a small dump with unfamiliar field names (e.g. `performer`, `dur`, `heard_on`) through the same command: discovery finds it, the unit-less `dur` is flagged as ambiguous, and a question about it works with no code edits.
 
 **Acceptance Scenarios**:
 
-1. **Given** the app is running, **When** the attach command is run for the second dataset, **Then** it becomes selectable in the client with its discovered tables and fields.
+1. **Given** the app is running, **When** the attach command is run for Pagila or another dump, **Then** it becomes selectable in the client with its discovered tables and fields.
 2. **Given** a dataset whose field names differ from the bundled one, **When** a question is asked, **Then** the answer and any rule check work with no code or configuration edits.
+3. **Given** a reviewer's own PostgreSQL dump, **When** they run the attach command with a new name and the file, **Then** it is loaded into its own database, the read-only role can query it, and it appears as a dataset; an existing name or an invalid name is refused with a clear message and nothing is changed.
 
 ---
 
@@ -170,7 +171,7 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 **Datasets and discovery**
 - **FR-001**: System MUST use exactly one database technology for datasets.
 - **FR-002**: System MUST bundle a shareable dataset of at least 1,000 records and load it automatically on first startup only.
-- **FR-003**: System MUST provide a command that attaches a second dataset in the same technology.
+- **FR-003**: System MUST provide a command that attaches any further dataset in the same technology, given a name and a PostgreSQL dump file, so people can connect the app to their own data. Pagila is the bundled example. The command MUST validate the name, refuse to overwrite an existing dataset, load all-or-nothing, and grant the read-only role access.
 - **FR-004**: System MUST discover each dataset's tables, fields and type information automatically, including sample values to help interpret fields.
 - **FR-005**: System MUST work with datasets whose field names differ from the bundled one, without code edits or user-written schemas.
 - **FR-006**: System MUST ask the user for clarification when an answer depends on a field whose meaning is ambiguous. The question MUST name the field. The answer MUST be stored per dataset and reused by later runs.
@@ -211,7 +212,7 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 - **FR-031**: Provider rate-limit and transient errors MUST be retried with capped, jittered backoff. Non-retryable errors MUST fail the run with a specific message.
 
 **Packaging and demo**
-- **FR-032**: With documented prerequisites and `SARVAM_API_KEY` set, one command from a fresh clone MUST start all services and serve the client.
+- **FR-032**: The backend MUST run under Docker Compose. With documented prerequisites and `SARVAM_API_KEY` set, one command from a fresh clone MUST start all services and serve the client.
 - **FR-033**: System MUST provide a command that adds a small, reproducible batch of records for the demo.
 - **FR-034**: The automated test suite MUST run with one documented command, without network access to the model provider or credits, and MUST cover the dataset rule, duplicate requests and the concurrency limit as specified in User Story 3.
 
@@ -232,7 +233,7 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 - **SC-001**: For the demo playlist question on the bundled dataset, 9 of 10 runs produce an answer that passes the independent rule check, or say plainly why none exists.
 - **SC-002**: A reviewer starts the system from a fresh clone with one command and asks their first question within 10 minutes, following only the README.
 - **SC-003**: The automated suite passes with no API key and no network access to the model provider, in under 2 minutes.
-- **SC-004**: In the concurrency test, 5 of 5 runs are visible immediately, the peak of simultaneous model calls is exactly the configured limit (2), and 5 of 5 complete.
+- **SC-004**: In the concurrency test, 5 of 5 runs are visible immediately, another model call starts when a held call finishes, the peak of simultaneous model calls is exactly the configured limit (2), and 5 of 5 complete.
 - **SC-005**: In the duplicate-request test, 2 concurrent identical requests and 1 retry produce exactly 1 run.
 - **SC-006**: 100% of runs, including CLI runs, have a viewable trace in history after a restart.
 - **SC-007**: 0 credentials appear in any stored trace, answer or message (checked by an automated test that plants a fake secret).
@@ -244,7 +245,7 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 - Single user, running locally. No accounts or authentication. The reviewer runs it on their own machine with their own key.
 - The bundled dataset is synthetic (generated with a fixed seed) and redistributable. Times are relative to load time, so "the last 30 days" always has data.
 - The playlist rule's bounds (28–30 minutes) are inclusive and stated in the saved question's text.
-- The second dataset is Pagila v3.1.0, pinned because later versions need newer database features.
+- The bundled example of an attachable dataset is Pagila v3.1.0, pinned because later versions need newer database features. Reviewers can attach their own PostgreSQL dumps with the same command. Other formats (CSV, other databases) are out of scope: the brief asks for one technology.
 - Brief-mandated technology choices (one database technology, an MCP server, DeepSeek V4.1 Flash via Sarvam, Docker Compose) are constraints, not implementation preferences.
 - One running service instance. A limit shared across several instances is out of scope.
 - Out of scope: user accounts and per-user quotas, answer caching, metrics dashboards, mobile or desktop clients, write access to datasets.

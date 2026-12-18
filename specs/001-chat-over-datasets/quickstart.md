@@ -25,6 +25,8 @@
 4. **Second dataset:**
    ```bash
    docker compose exec db /admin/attach-dataset.sh pagila
+   # or your own PostgreSQL dump, placed under datasets/:
+   docker compose exec db /admin/attach-dataset.sh mydata /datasets/mydata/dump.sql
    ```
    Then ask "Which 3 film categories earned the most rental revenue?". Expected: a labeled table with currency units.
 5. **Restarts:**

@@ -152,10 +152,10 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T045 [US6] `backend/app/runs/recovery.py`, wired into the lifespan
 - [ ] T046 [US6] The client and CLI show catalogue messages as headlines and technical detail only in the trace
 
-## Phase 8: User Story 5, attach the second dataset (P2)
+## Phase 8: User Story 5, attach another dataset, including your own (P2)
 
-- [ ] T047 [US5] `db/admin/attach-dataset.sh pagila` (runs in the `db` container: create `ds_pagila`, load the vendored files, grant `reader` SELECT); the backend registers it on its next dataset listing and builds the profile
-- [ ] T048 [P] [US5] `backend/tests/test_renamed_fields.py` (db): a copy of the music tables with renamed columns → discovery and `verify` pass with the mapping only
+- [ ] T047 [US5] `db/admin/attach-dataset.sh <name> <file.sql>`, with `pagila` as a shortcut (runs in the `db` container: validate the name, refuse an existing dataset, create `ds_<name>`, load in one transaction and drop the database on failure, grant `reader` SELECT); the backend registers it on its next dataset listing and builds the profile
+- [ ] T048 [P] [US5] `backend/tests/test_own_dataset.py` (db): a small fixture dump with unfamiliar names (`performer`, `dur`, `heard_on`) attached through `attach-dataset.sh` → listed by `list_datasets`, `dur` flagged ambiguous, and the rule check passes using the model's field mapping only; invalid and existing names are refused
 - [ ] T049 [US5] Real-model check on Pagila (the comparison question → labeled table with units)
 
 ## Phase 9: User Story 7 and polish

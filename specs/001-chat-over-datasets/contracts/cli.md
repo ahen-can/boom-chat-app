@@ -8,7 +8,7 @@ Installed in the backend image. Invoked from the host as `docker compose exec ba
 | `list-runs [--limit N] [--question ID]` | Table of runs: time, origin, status, headline or failure | 0 |
 | `show-run <run-id>` | Full answer, rule check, failure and trace | 0 / 1 if not found |
 | `list-questions` | Saved questions with IDs and last run status | 0 |
-| `attach-dataset pagila` | **Admin, runs in the `db` container** (`docker compose exec db /admin/attach-dataset.sh pagila`): creates `ds_pagila`, loads the vendored schema and data, grants `reader` SELECT. The backend picks the new dataset up the next time datasets are listed (it asks the MCP server, which lists `ds_*` databases). | 0 / 1 |
+| `attach-dataset <name> <file.sql>` (or `attach-dataset pagila`) | **Admin, runs in the `db` container** (`docker compose exec db /admin/attach-dataset.sh <name> /datasets/<dir>/<file>.sql`; files go in the repo's `datasets/` folder, which is mounted read-only). Validates the name (`^[a-z][a-z0-9_]{0,40}$`), refuses an existing `ds_<name>`, creates it, loads the file in one transaction (dropping the new database again on failure), and grants `reader` SELECT. `pagila` is a shortcut for the vendored Pagila files. The backend picks the new dataset up the next time datasets are listed (it asks the MCP server, which lists `ds_*` databases). | 0 / 1 |
 | `add-batch` | **Admin, runs in the `db` container** (`docker compose exec db /admin/add-batch.sh`): applies `datasets/music/add_batch.sql` to `ds_music` (fails if already applied) | 0 / 1 |
 
 Admin commands live in `db/admin/` and run inside the `db` container, which already has superuser access through its local socket. The backend never holds the superuser password. They are data-setup tools, not part of the run path.
