@@ -41,6 +41,8 @@ services:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       MODEL_ID: ${MODEL_ID:-deepseekv4.1-flash-1017}
       MAX_MODEL_CALLS: ${MAX_MODEL_CALLS:-2}
+      MAX_STEPS: ${MAX_STEPS:-12}
+      RESEND_REASONING: ${RESEND_REASONING:-on}
       APP_DSN: postgresql://app_user:${APP_DB_PASSWORD:-app}@db:5432/app
       READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}
       MCP_URL: http://mcp:8001/mcp

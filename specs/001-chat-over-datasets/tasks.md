@@ -100,7 +100,7 @@ description: "Task list for 001-chat-over-datasets"
   - an invalid `submit_answer` is sent back once
   - the step cap → `step_limit` failure
   - raw tool-call text → failed step
-  - `reasoning_content` kept within the run
+  - `reasoning_content` kept within the run: sent back on later calls when `RESEND_REASONING` is on (the default, D40), stored but not sent when it's off
   - a reply cut off by `max_tokens` (`finish_reason: "length"`, no text and no tool call) is never taken as an answer. Found in the Phase 2 laptop check: with `max_tokens=64` the model spent every token on its reasoning and returned `content: None`, billed, with no error
 - [ ] T028 [P] [US1] `backend/tests/test_sse.py`: events stream in order; reconnecting with `Last-Event-ID` replays only the missed events; the stream ends at a terminal state
 
@@ -115,7 +115,7 @@ description: "Task list for 001-chat-over-datasets"
   - plain-writing style rules
   - end with `submit_answer`
   - the dataset schema summary, ambiguous fields and stored clarifications
-- [ ] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status
+- [ ] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Still to do: plug it into the executor's `_think()`, once the MCP client (T030) and the system prompt (T031) exist, since both are its inputs)
 - [ ] T033 [US1] `backend/app/api/events.py`: SSE endpoint per contract (replay from the database, poll every 250 ms, `end` event)
 - [ ] T034 [US1] `backend/app/static/` (index.html, app.js, styles.css):
   - dataset picker and question box (Run disabled while pending; one key per click; retry with the same key on network error)

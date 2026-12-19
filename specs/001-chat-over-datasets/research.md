@@ -12,7 +12,7 @@ Each entry gives the decision, why, and the alternatives considered. Provider fa
 
 ## R2. Model behaviour on Sarvam (probe results)
 - Model `deepseekv4.1-flash-1017`, set by the env var `MODEL_ID`.
-- **`reasoning_content`:** DeepSeek's docs say it must be returned, but Sarvam does **not** enforce this (200 with or without). **Decision:** keep it in the message history within a run, because it's cheap and mostly cached. Drop it across runs. Never display it.
+- **`reasoning_content`:** DeepSeek's docs say it must be returned, but Sarvam does **not** enforce this (200 with or without). **Decision:** keep it in the message history within a run, because it's cheap and mostly cached. Drop it across runs. Never display it. Implemented as the setting `RESEND_REASONING`, on by default (D40, which supersedes D24's reversal of this point).
 - **Several tool calls per reply are common.** Decision: run them one after another and append one `tool` message per `tool_call_id` before the next model call.
 - **The model writes narration in `content` alongside tool calls.** Decision: record it as a `model_note` trace event.
 - **Told only table names, the model wrote SQLite SQL.** Decision: the system prompt and the `run_query` description state **PostgreSQL 16**. SQL errors are returned verbatim, credentials redacted, as tool results so the model can correct itself.
