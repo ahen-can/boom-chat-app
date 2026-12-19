@@ -182,7 +182,7 @@ class SarvamModel:
         model_id: str,
         *,
         base_url: str = "https://api.sarvam.ai",
-        max_tokens: int = 4096,  # includes the model's reasoning tokens
+        max_tokens: int = 8192,  # includes the model's reasoning tokens; the app passes MAX_TOKENS_PER_REPLY (D49)
         reasoning_effort: str | None = None,  # None = Sarvam's default
         transport: httpx.AsyncBaseTransport | None = None,  # tests pass a fake HTTP server here
     ):

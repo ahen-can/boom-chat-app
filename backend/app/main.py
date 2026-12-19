@@ -60,6 +60,12 @@ class AppContext:
     executor: Executor
 
 
+def make_model(settings: Settings) -> SarvamModel:
+    """The real model client, built from the settings."""
+    return SarvamModel(settings.sarvam_api_key, settings.model_id, base_url=settings.sarvam_base_url,
+                       max_tokens=settings.max_tokens_per_reply)
+
+
 def create_app(settings: Settings | None = None, *, model: Model | None = None,
                tools_factory: Callable[[], Any] | None = None,
                check_rule: Callable[..., Awaitable[dict[str, Any]]] | None = None) -> FastAPI:
@@ -74,9 +80,7 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None,
         async with pool.connection() as conn:
             await apply_schema(conn)
         owns_model = model is None
-        the_model = model or SarvamModel(
-            settings.sarvam_api_key, settings.model_id, base_url=settings.sarvam_base_url
-        )
+        the_model = model or make_model(settings)
         redact = Redactor.from_settings(settings)
         gate = ModelGate(settings.max_model_calls)  # one gate for the whole backend: web and CLI runs share it
         extra = {"check_rule": check_rule} if check_rule else {}
