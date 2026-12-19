@@ -1,8 +1,11 @@
 FROM python:3.13-slim
 WORKDIR /srv
+# Packages first, against an empty stub of the app package: this layer depends only on
+# pyproject.toml, so Docker reuses it when the code changes and a rebuild takes seconds.
+# The editable install points Python at /srv/app, so the real code copied below is used.
 COPY pyproject.toml ./
+RUN mkdir app && touch app/__init__.py && pip install --no-cache-dir -e ".[test]"
 COPY app ./app
-RUN pip install --no-cache-dir -e ".[test]"
 COPY tests ./tests
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
