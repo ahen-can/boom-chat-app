@@ -125,7 +125,7 @@ description: "Task list for 001-chat-over-datasets"
 
 **Checkpoint**: MVP. A question in the client produces a rule-checked answer with a live trace.
 
-**Checkpoint audited 2026-12-19** (after T035): backend 259 tests, MCP 45, page logic 18 (`node --test`); two real-model runs passed the rule check. Fixed in the audit: two unused imports; `/api/status` now reports all five run limits; the data model's event list and payloads, the HTTP contract (the two read endpoints, status limits) and the quickstart (what needs later phases) brought in line with the code; six traceability rows that claimed less than the code; D50 records reasons for three limits that had none. Open: FR-034's "one command" doesn't yet cover the page tests (decision pending).
+**Checkpoint audited 2026-12-19** (after T035): backend 259 tests, MCP 45, page logic 18 (`node --test`); two real-model runs passed the rule check. Fixed in the audit: two unused imports; `/api/status` now reports all five run limits; the data model's event list and payloads, the HTTP contract (the two read endpoints, status limits) and the quickstart (what needs later phases) brought in line with the code; six traceability rows that claimed less than the code; D50 records reasons for three limits that had none. FR-034 follow-up (D51, **user**'s choice): Node is now in the backend image and `test_page_logic.py` runs the page tests, so `docker compose run --rm backend pytest` covers everything (260 tests, one of which runs the 18 page tests).
 
 ## Phase 5: User Story 2, save and re-run from the client and the CLI (P1)
 

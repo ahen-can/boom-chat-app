@@ -30,7 +30,7 @@ A chat app where users ask questions about a Postgres dataset; DeepSeek V4.1 Fla
 
 A named Docker volume keeps it across restarts.
 
-**Testing**: pytest inside Compose (`docker compose run --rm backend pytest`). The graded tests use `FakeModel` and a fake tool client. Integration tests use the real Postgres; there are no network calls to Sarvam.
+**Testing**: pytest inside Compose (`docker compose run --rm backend pytest`). It also runs the web page's logic tests (Node's built-in runner, Node installed in the image; D51). The graded tests use `FakeModel` and a fake tool client. Integration tests use the real Postgres; there are no network calls to Sarvam.
 
 **Target Platform**: Linux containers via Docker Compose; any host with Docker (Linux, macOS, Windows).
 

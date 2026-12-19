@@ -37,6 +37,6 @@
    docker compose run --rm backend pytest
    ```
    Expected: all pass, including `test_rule`, `test_idempotency` and `test_concurrency`.
-   The web page's logic has its own tests, run on the host with Node 22+: `node --test backend/tests/js/*.test.mjs`.
+   This includes the web page's logic tests (`tests/js/`), which pytest runs with the Node installed in the image (D51).
 
 See [contracts/](./contracts/) for the API, CLI and tool shapes, and [data-model.md](./data-model.md) for run states.

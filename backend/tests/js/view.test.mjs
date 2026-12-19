@@ -1,5 +1,6 @@
 // Tests for the web page's logic (app/static/view.js): plain functions, no DOM.
-// Run with Node's built-in runner (Node 22+), nothing to install:  node --test backend/tests/js/*.test.mjs
+// pytest runs these through tests/test_page_logic.py, with the Node in the backend image (D51).
+// To run them alone, with Node 20+:  node --test backend/tests/js/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
