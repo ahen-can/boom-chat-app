@@ -1,6 +1,26 @@
-# The model on Sarvam: what real runs showed
+# The model on Sarvam: what real calls showed
 
 Model `deepseekv4.1-flash-1017` through Sarvam's chat completions API. Prices: ₹14 per million input tokens, ₹0.25 per million cached input tokens, ₹55 per million output tokens (reasoning is billed as output).
+
+## Probe before building, 2026-12-18
+
+The model makers' docs and Sarvam's docs disagree or say nothing on points that decide how the agent loop works, so these were tested with real calls before the loop was built: 13 calls over plain HTTPS to `POST https://api.sarvam.ai/v2/chat/completions` (auth header `api-subscription-key`), mostly `deepseekv4.1-flash-1017` with one call to `-1214`; 4,695 input and 1,546 output tokens, about ₹0.15. The probe scripts and raw responses aren't in this repo yet (T053).
+
+| # | Question | Result | What it means for the build |
+|---|---|---|---|
+| 1 | Must earlier `reasoning_content` be sent back on the next call? DeepSeek's guide says yes when tools are used, or the API returns 400 | Not enforced on Sarvam. A first attempt tested nothing (that turn had 0 reasoning tokens). With reasoning forced (`reasoning_effort: "max"`, 237 reasoning tokens), the follow-up returned 200 both without and with it; with it, prompt tokens went from 586 to 800 | Not required today, but the model maker says to send it. Decision D40: send it back within a run, by default |
+| 2 | Does it think by default? | Default `reasoning_effort` is `high`, but simple steps often use 0 reasoning tokens | Don't count on reasoning being present |
+| 3 | Several tool calls in one reply? | Yes, routinely: "describe tracks and plays" gave two `describe_table` calls in one reply; the SQL task gave two `run_query` calls | The loop runs every call in a reply and sends one `tool` message per call id before the next model call. Basis for D42's cap |
+| 4 | Text alongside tool calls? | Yes: short narration ("I'll look up the tables first…") in `content` next to `tool_calls` | Shown in the live trace as `model_note` |
+| 5 | Streaming tool calls? | Content streams in small pieces; the tool call came in one chunk; the stream ends with a usage-only chunk with empty `choices` | The app doesn't stream (D23); noted for anyone who does |
+| 6 | Tool calling with thinking off? | Works; same tool chosen | Not used; the default stays |
+| 7 | Prefix caching? | Reported in `usage.prompt_tokens_details.cached_tokens`, in steps of 128 tokens. Follow-up calls got cache hits; an identical repeat seconds later got 0 | Real but best-effort: keep the system prompt and tools identical at the start (D44). T035 then measured 63% and 89% cached |
+| 8 | `-1017` vs `-1214`? | Both work, with similar latency and tokens | `-1017`; the model id is a setting |
+| 9 | Latency | 0.5 to 1.2 s per call on small prompts; a few seconds with maximum reasoning | Fine for a live trace |
+| 10 | Raw tool-call text in replies (Sarvam's blog: 7.7% falling to 0.08%)? | None in 13 calls, too few to measure | The loop still detects it (`raw_tool_text`) |
+| 11 | Surprise: SQL dialect | Told only the table names, the model wrote SQLite-style SQL (`typeof(played_at)`) | The system prompt and the `run_query` description say PostgreSQL 16, with an example (D44); query errors go back to the model |
+
+Other details: tool-call ids look like `call-<uuid>`, and response ids are date-prefixed.
 
 ## T035 smoke check, 2026-12-19
 

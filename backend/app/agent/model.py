@@ -55,8 +55,8 @@ class ModelReply:
     def as_message(self) -> dict[str, Any]:
         """The assistant turn to append to the conversation for the next call.
 
-        reasoning_content is not sent back: our probe showed Sarvam doesn't require it,
-        and resending it made prompts ~37% larger (586 -> 800 tokens).
+        reasoning_content is left out here. The agent loop adds it back when
+        RESEND_REASONING is on, the default (decision D40).
         """
         msg: dict[str, Any] = {"role": "assistant", "content": self.content or ""}
         if self.tool_calls:
