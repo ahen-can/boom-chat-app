@@ -22,6 +22,7 @@ from importlib import metadata, resources
 from typing import Any, Awaitable, Callable
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamable_http_client
@@ -29,6 +30,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from app.agent.gate import ModelGate
 from app.agent.model import Model, SarvamModel
+from app.api.events import ApiError  # also adds the events route to the runs router
 from app.api.runs import router as runs_router
 from app.config import Settings, load_settings
 from app.db import apply_schema, make_pool
@@ -89,6 +91,10 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None,
 
     app = FastAPI(title="boom chat over datasets", version=_version(), lifespan=lifespan)
     app.include_router(runs_router)
+
+    @app.exception_handler(ApiError)
+    async def api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse({"error": exc.error, "message": exc.message}, status_code=exc.status)
 
     @app.get("/api/status")
     async def status(request: Request) -> dict[str, Any]:
