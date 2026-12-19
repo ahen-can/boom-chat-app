@@ -78,7 +78,7 @@ All in `.env` (see `.env.example`); the defaults are below.
 | Setting | Default | What it limits |
 |---|---|---|
 | `MAX_MODEL_CALLS` | 2 | model calls in flight at once, across all runs |
-| `MAX_STEPS` | 12 | model calls in one run |
+| `MAX_STEPS` | 16 | model calls in one run |
 | `MAX_TOOL_CALLS_PER_REPLY` | 8 | tool calls run from one model reply |
 | `MAX_TOKENS_PER_REPLY` | 8192 | tokens the model may write per reply, its reasoning included |
 | `RESEND_REASONING` | on | whether the model's earlier reasoning is sent back within a run |

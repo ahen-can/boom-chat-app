@@ -73,7 +73,7 @@ A named Docker volume keeps it across restarts.
 | Attach another dataset (any PostgreSQL dump; Pagila bundled) | FR-003 | Admin script `db/admin/attach-dataset.sh <name> <file.sql>` or `… pagila` (in the `db` container) → loads it into `ds_<name>`, grants `reader`, triggers discovery |
 | Discover tables, fields, types; different names work | FR-004, FR-005 | `mcp` `list_tables` / `describe_table`; backend profile cache; rule check takes the answer's field mapping |
 | Clarify ambiguous fields | FR-006 | Discovery flags; `ask_user_clarification` tool; `clarifications` table injected into the prompt |
-| Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤12 steps); `rules/verify.py` re-queries via the read-only path |
+| Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤16 steps, D57); `rules/verify.py` re-queries via the read-only path |
 | One frontend | FR-007 | `backend/app/static/` |
 | Read-only MCP tools | FR-008, FR-010 | `mcp/server.py` |
 | DeepSeek V4.1 Flash via Sarvam | FR-009 | `backend/app/agent/model.py` (`SarvamModel`) |

@@ -45,7 +45,7 @@ class Settings:
     mcp_url: str
     model_id: str = "deepseekv4.1-flash-1017"
     max_model_calls: int = 2  # the brief's limit: model calls in flight, UI and CLI combined
-    max_steps: int = 12  # model calls allowed per run (FR-011)
+    max_steps: int = 16  # model calls allowed per run (FR-011, D57)
     max_tool_calls_per_reply: int = 8  # MCP tool calls run per model reply; provisional (D42)
     max_tokens_per_reply: int = 8192  # max_tokens per model reply, reasoning included (D49)
     resend_reasoning: bool = True  # send reasoning_content back within a run (D40)
@@ -67,7 +67,7 @@ def load_settings() -> Settings:
         mcp_url=os.environ.get("MCP_URL", "http://localhost:8001/mcp"),
         model_id=os.environ.get("MODEL_ID", "deepseekv4.1-flash-1017"),
         max_model_calls=_int("MAX_MODEL_CALLS", 2),
-        max_steps=_int("MAX_STEPS", 12),
+        max_steps=_int("MAX_STEPS", 16),
         max_tool_calls_per_reply=_int("MAX_TOOL_CALLS_PER_REPLY", 8),
         # Reasoning shares this budget: 64 gave an empty reply in the Phase 2 check, 1024 worked.
         max_tokens_per_reply=_int("MAX_TOKENS_PER_REPLY", 8192, minimum=1024),

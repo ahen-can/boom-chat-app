@@ -12,7 +12,7 @@ def test_defaults(monkeypatch):
     monkeypatch.delenv("MAX_TOKENS_PER_REPLY", raising=False)
     s = load_settings()
     assert s.max_tokens_per_reply == 8192
-    assert s.max_steps == 12
+    assert s.max_steps == 16  # D57: the longest real run used 11
     assert s.max_tool_calls_per_reply == 8
     assert s.resend_reasoning is True
 

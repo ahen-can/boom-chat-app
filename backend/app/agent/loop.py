@@ -126,7 +126,7 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                    call_model: Callable[..., Awaitable[ModelReply]], tools: Any,
                    tool_schemas: list[dict[str, Any]], emit: Emit,
                    check_rule: Callable[..., Awaitable[dict[str, Any]]],
-                   max_steps: int = 12, resend_reasoning: bool = True,
+                   max_steps: int = 16, resend_reasoning: bool = True,
                    max_tool_calls_per_reply: int = 8,
                    resume: tuple[list[dict[str, Any]], int] | None = None) -> LoopResult:
     """`resume` = (the saved conversation, the last step it reached): a run paused for a
