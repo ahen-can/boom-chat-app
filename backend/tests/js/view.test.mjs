@@ -116,8 +116,8 @@ test("a recommendation: headline first, then selections with reasons, then the r
   });
   assert.deepEqual(v.order, ["headline", "selections", "notes", "rule"]);
   assert.equal(v.headline, "A 29-minute playlist.");
-  assert.deepEqual(v.selections, [{ id: "101", label: "Arcade Club - Half Hours", reason: "played last week" }]);
-  assert.deepEqual(v.rule, { passed: true, violations: [] });
+  assert.deepEqual(v.selections, [{ id: "101", label: "Arcade Club - Half Hours", reason: "played last week", length: null }]);
+  assert.deepEqual(v.rule, { passed: true, violations: [], evidence: null });  // no measured data in this run
 });
 
 test("a comparison: a table whose headers carry their units", () => {
@@ -158,6 +158,59 @@ test("a run waiting for clarification shows the question", () => {
 
 test("a run still going has nothing to show yet", () => {
   assert.deepEqual(answerView({ status: "running", answer: null }).order, []);
+});
+
+// ------------------------------------------------------------ the rule check's evidence
+
+const CHECKED_RUN = {
+  status: "succeeded",
+  rule: { type: "playlist", listener: "asha_commutes", window_days: 30, min_minutes: 28, max_minutes: 30, unique_by: "artist" },
+  answer: {
+    headline: "A 7-song playlist.", kind: "recommendation",
+    selections: [{ id: "183", label: "Song A", reason: "r" }, { id: 286, label: "Song B", reason: "r" }, { id: "999", label: "Ghost", reason: "r" }],
+    field_mapping: { tracks_table: "tracks", track_id: "id", artist: "artist_id", duration: "length", duration_unit: "ms",
+                     plays_table: "plays", plays_track: "track_id", played_at: "played_at", listener_column: "listener_id" },
+  },
+  rule_check: {
+    passed: true, violations: [],
+    data: { listener_id: 1, db_now: "2026-12-19T16:43:50.178022+00:00", total_ms: 1740835,
+            items: [{ track: 183, artist: 8, duration: 223572 }, { track: 286, artist: 12, duration: 279103 }],
+            queries: ["SELECT 1", "WITH latest AS (SELECT 2)"] },
+  },
+};
+
+test("the rule check shows what it measured and which columns it used", () => {
+  const v = answerView(CHECKED_RUN);
+  assert.deepEqual(v.order, ["headline", "selections", "rule"]);
+  const e = v.rule.evidence;
+  assert.equal(e.total, "29 min 1 s (1,740,835 ms), measured in the database");
+  assert.equal(e.listener, "asha_commutes = listener id 1");
+  assert.equal(e.window, "played in the 30 days before 2026-12-19 16:43 UTC (the database's clock)");
+  assert.deepEqual(e.columns, ["played: plays.played_at", "length: tracks.length (ms)", "artist: tracks.artist_id"]);
+  assert.deepEqual(e.queries, ["SELECT 1", "WITH latest AS (SELECT 2)"]);
+});
+
+test("each picked song shows its length as measured by the check, not as the model claimed", () => {
+  const v = answerView(CHECKED_RUN);
+  assert.deepEqual(v.selections.map((s) => s.length), ["3 min 44 s", "4 min 39 s", null]);  // 999 wasn't found
+});
+
+test("lengths in seconds or minutes are converted too", () => {
+  const run = structuredClone(CHECKED_RUN);
+  run.answer.field_mapping.duration_unit = "s";
+  run.rule_check.data.items = [{ track: 183, duration: 224 }];
+  assert.equal(answerView(run).selections[0].length, "3 min 44 s");
+  run.answer.field_mapping.duration_unit = "min";
+  run.rule_check.data.items = [{ track: 183, duration: 3.5 }];
+  assert.equal(answerView(run).selections[0].length, "3 min 30 s");
+});
+
+test("a rule check that couldn't fetch its data shows no evidence, only the violations", () => {
+  const run = structuredClone(CHECKED_RUN);
+  run.rule_check = { passed: false, violations: ["the rule check could not run: boom"], data: {} };
+  const v = answerView(run);
+  assert.equal(v.rule.evidence, null);
+  assert.deepEqual(v.selections.map((s) => s.length), [null, null, null]);
 });
 
 // ------------------------------------------------------------ long text, safety

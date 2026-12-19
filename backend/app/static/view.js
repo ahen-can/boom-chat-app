@@ -112,8 +112,16 @@ export function answerView(run, clarification = null) {
   if (!a) return v;
   v.headline = a.headline;
   v.order.push("headline");
+  const data = (run.rule_check && run.rule_check.data) || {};
+  const mapping = a.field_mapping || {};
   if (a.selections && a.selections.length) {
-    v.selections = a.selections.map(({ id, label, reason }) => ({ id: String(id), label, reason }));
+    // Each song's length as the rule check measured it in the database, never the
+    // model's own `values` (the model picks its own keys and could be wrong).
+    const measured = new Map((data.items || []).map((it) => [String(it.track), it.duration]));
+    v.selections = a.selections.map(({ id, label, reason }) => {
+      const raw = measured.get(String(id));
+      return { id: String(id), label, reason, length: raw === undefined || raw === null ? null : minSec(toSeconds(raw, mapping.duration_unit)) };
+    });
     v.order.push("selections");
   }
   if (a.table && a.table.columns && a.table.columns.length) {
@@ -128,10 +136,40 @@ export function answerView(run, clarification = null) {
     v.order.push("notes");
   }
   if (run.rule_check) {
-    v.rule = { passed: run.rule_check.passed, violations: run.rule_check.violations || [] };
+    v.rule = { passed: run.rule_check.passed, violations: run.rule_check.violations || [], evidence: evidence(run, data, mapping) };
     v.order.push("rule");
   }
   return v;
+}
+
+const UNIT_SECONDS = { ms: 0.001, s: 1, sec: 1, seconds: 1, min: 60, minutes: 60 };
+
+function toSeconds(value, unit = "ms") {
+  return Number(value) * (UNIT_SECONDS[String(unit).toLowerCase()] ?? 0.001);
+}
+
+function minSec(seconds) {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+/** What the rule check measured and which columns it used, so a reader can verify the
+ *  check instead of trusting it: the column names came from the model (field_mapping),
+ *  and a wrong choice (say logged_at for played_at) would show up here. */
+function evidence(run, data, mapping) {
+  if (data.total_ms === undefined || data.total_ms === null) return null;
+  const rule = run.rule || {};
+  const when = data.db_now ? new Date(data.db_now).toISOString().slice(0, 16).replace("T", " ") + " UTC" : null;
+  const col = (table, column) => (table && column ? `${table}.${column}` : "?");
+  return {
+    total: `${minSec(data.total_ms / 1000)} (${Number(data.total_ms).toLocaleString("en-US")} ms), measured in the database`,
+    listener: rule.listener !== undefined ? `${rule.listener} = listener id ${data.listener_id}` : null,
+    window: rule.window_days && when ? `played in the ${rule.window_days} days before ${when} (the database's clock)` : null,
+    columns: [`played: ${col(mapping.plays_table, mapping.played_at)}`,
+              `length: ${col(mapping.tracks_table, mapping.duration)} (${mapping.duration_unit || "ms"})`,
+              `artist: ${col(mapping.tracks_table, mapping.artist)}`],
+    queries: data.queries || [],
+  };
 }
 
 export function shorten(text, max = SHORT_CHARS) {

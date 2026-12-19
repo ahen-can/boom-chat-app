@@ -25,6 +25,16 @@ docker compose run --rm backend pytest
 
 This runs every backend test, including the web page's logic tests, with no API key and no credits: the model is replaced by a scripted fake. It covers the playlist rule (`test_rule.py`), duplicate requests (`test_idempotency.py`) and the limit of 2 model calls at a time (`test_concurrency.py`). The tool server has its own tests: `docker compose run --rm mcp pytest`.
 
+## Try it without credits
+
+A demo with a scripted model runs the real app, tool server, rule check and data; only the model's replies are a fixed script built from the data. The page's header says "scripted demo (no real model)".
+
+```bash
+docker compose run --rm -p 8010:8010 backend python demo/scripted.py --live
+```
+
+It prints links on http://localhost:8010 to four runs: a playlist that passes the rule check, one that fails it (one artist twice), a comparison table, and a run still in progress. Ctrl-C stops it and removes its data.
+
 ## How it works
 
 ```
@@ -37,7 +47,7 @@ web page ──HTTP──> backend ──> model (Sarvam)          at most 2 cal
 - **Runs happen in the background.** `POST /api/runs` answers straight away; the run is queued, waits for a free model slot if 2 are busy, and its trace streams to the page over Server-Sent Events.
 - **Retries are safe.** Each click sends an Idempotency-Key, and the database's unique constraint turns a resent request into the same run, never a second paid one.
 - **The data is read-only, enforced in code**: a SQL parser allows one SELECT only, queries run in read-only transactions as a user with SELECT permission only, with a 5 s timeout and 200 rows at most.
-- **The model never grades its own answer.** The rule check runs its own queries, using the listener and limits from the saved question, not from the model.
+- **The model never grades its own answer.** The rule check runs its own queries, using the listener and limits from the saved question, not from the model. The page shows what it measured: the total, the listener it looked up, the window by the database's clock, the columns the model named, and the exact queries.
 
 ## Settings
 

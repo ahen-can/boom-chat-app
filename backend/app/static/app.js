@@ -156,14 +156,16 @@ function drawAnswer(v) {
     switch (part) {
       case "headline": return el("p", { class: "headline" }, v.headline);
       case "selections": return el("ol", { class: "selections" }, v.selections.map((s) =>
-        el("li", {}, el("strong", {}, s.label || s.id), s.reason ? el("span", { class: "reason" }, ` · ${s.reason}`) : null)));
+        el("li", {}, el("strong", {}, s.label || s.id), s.length ? el("span", { class: "length" }, ` · ${s.length}`) : null,
+          s.reason ? el("span", { class: "reason" }, ` · ${s.reason}`) : null)));
       case "table": return el("table", {},
         el("thead", {}, el("tr", {}, v.table.headers.map((h) => el("th", {}, h)))),
         el("tbody", {}, v.table.rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, c))))));
       case "notes": return el("p", {}, v.notes);
       case "rule": return el("div", {},
         el("span", { class: `badge ${v.rule.passed ? "ok" : "bad"}` }, v.rule.passed ? "Rule check passed" : "Rule check failed"),
-        v.rule.violations.length ? el("ul", {}, v.rule.violations.map((x) => el("li", { class: "bad" }, x))) : null);
+        v.rule.violations.length ? el("ul", {}, v.rule.violations.map((x) => el("li", { class: "bad" }, x))) : null,
+        v.rule.evidence ? drawEvidence(v.rule.evidence) : null);
       case "failure": return el("div", {}, el("p", { class: "bad" }, v.failure.message),
         v.failure.detail ? el("p", { class: "meta" }, `Detail: ${v.failure.detail}`) : null);
       case "clarification": return el("div", {}, el("p", { class: "headline" }, v.clarification.question),
@@ -173,6 +175,16 @@ function drawAnswer(v) {
     }
   });
   $("answer").replaceChildren(...parts.filter(Boolean));
+}
+
+/** What the check measured, so a reader can verify it rather than trust it. */
+function drawEvidence(e) {
+  return el("div", { class: "evidence" },
+    el("p", { class: "meta" }, "What the app checked, with its own queries:"),
+    el("ul", {}, [e.total, e.listener, e.window].filter(Boolean).map((x) => el("li", {}, x)),
+       el("li", {}, `Columns the model chose: ${e.columns.join(", ")}`)),
+    e.queries.length ? el("details", {}, el("summary", {}, `The ${e.queries.length} queries it ran`),
+      e.queries.map((q) => el("pre", {}, el("code", {}, q)))) : null);
 }
 
 function drawTrace() {
@@ -202,6 +214,7 @@ window.addEventListener("hashchange", fromHash);
 fetch("/api/status").then((r) => r.json()).then((s) => {
   $("health").textContent = s.status;
   $("health").className = s.status === "ok" ? "ok" : "bad";
+  $("model").textContent = s.model.id;  // shows "scripted demo (no real model)" in the demo
 }).catch(() => { $("health").textContent = "unreachable"; $("health").className = "bad"; });
 
 loadDatasets().catch(() => {});

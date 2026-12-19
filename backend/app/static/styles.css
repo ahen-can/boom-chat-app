@@ -33,3 +33,6 @@ th, td { border-bottom: 1px solid var(--line); padding: .3rem .7rem; text-align:
 .trace .head { font-weight: 600; } .trace .inputs { color: var(--muted); font-family: ui-monospace, monospace; font-size: .82rem; }
 pre { background: var(--code); border-radius: 6px; padding: .5rem .7rem; overflow-x: auto; font-size: .82rem; margin: .3rem 0; white-space: pre-wrap; }
 details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+.selections .length { font-variant-numeric: tabular-nums; }
+.evidence { margin-top: .5rem; font-size: .88rem; }
+.evidence ul { margin: .25rem 0; padding-left: 1.2rem; }
