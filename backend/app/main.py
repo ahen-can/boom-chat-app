@@ -112,7 +112,9 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None,
             "database": database,
             "mcp": mcp,
             "model": {
-                "provider": "sarvam",
+                # "scripted" for any stand-in model (tests, demo/scripted.py), so nothing
+                # scripted is ever presented as Sarvam's (D56).
+                "provider": "sarvam" if isinstance(ctx.model, SarvamModel) else "scripted",
                 "id": ctx.settings.model_id,
                 "api_key_configured": ctx.settings.has_api_key,  # yes/no only, never the key
             },

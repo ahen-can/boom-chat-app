@@ -30,7 +30,8 @@ def test_status_reports_each_part(monkeypatch):
     s = r.json()
     assert s["database"]["ok"] is True and s["database"]["saved_questions"] >= 1
     assert set(s["mcp"]) >= {"ok", "url"}
-    assert s["model"] == {"provider": "sarvam", "id": load_settings().model_id, "api_key_configured": True}
+    # A fake model is reported as such, so the page never says "via Sarvam" for scripted answers.
+    assert s["model"] == {"provider": "scripted", "id": load_settings().model_id, "api_key_configured": True}
     assert s["limits"]["max_model_calls"] == int(os.environ.get("MAX_MODEL_CALLS", "2"))
     settings = load_settings()
     assert s["limits"] == {"max_model_calls": settings.max_model_calls, "max_steps_per_run": settings.max_steps,
@@ -39,6 +40,13 @@ def test_status_reports_each_part(monkeypatch):
                            "resend_reasoning": settings.resend_reasoning}
     assert s["status"] in {"ok", "degraded"}
     assert FAKE_KEY not in r.text
+
+
+def test_the_real_client_is_reported_as_sarvam(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", FAKE_KEY)
+    with TestClient(create_app(load_settings())) as client:  # the production model client; no call is made
+        s = client.get("/api/status").json()
+    assert s["model"]["provider"] == "sarvam"
 
 
 def test_missing_key_is_reported_with_a_hint(monkeypatch):

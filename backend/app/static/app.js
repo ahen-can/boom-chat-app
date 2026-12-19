@@ -293,6 +293,7 @@ fetch("/api/status").then((r) => r.json()).then((s) => {
   $("health").textContent = s.status;
   $("health").className = s.status === "ok" ? "ok" : "bad";
   $("model").textContent = s.model.id;  // shows "scripted demo (no real model)" in the demo
+  $("via").textContent = s.model.provider === "sarvam" ? " via Sarvam" : "";
 }).catch(() => { $("health").textContent = "unreachable"; $("health").className = "bad"; });
 
 loadDatasets().catch(() => {});
