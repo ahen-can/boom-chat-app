@@ -52,7 +52,8 @@ PLAYLIST_ANSWER = {"headline": "Here is a 29-minute playlist.", "kind": "recomme
 class Run:
     """One loop run with fakes, and what it recorded."""
 
-    def __init__(self, script, *, tools=None, rule=None, rule_result=None, max_steps=12, resend_reasoning=True):
+    def __init__(self, script, *, tools=None, rule=None, rule_result=None, max_steps=12, resend_reasoning=True,
+                 max_tool_calls=8):
         self.model = FakeModel(script)
         self.tools = tools or FakeTools({"run_query": {"columns": ["count"], "rows": [[1556]], "row_count": 1,
                                                        "truncated": False}})
@@ -63,6 +64,7 @@ class Run:
         self.rule_result = rule_result or {"passed": True, "violations": [], "data": {}}
         self.max_steps = max_steps
         self.resend_reasoning = resend_reasoning
+        self.max_tool_calls = max_tool_calls
 
     async def call_model(self, messages, tools, step):
         self.steps.append(step)
@@ -79,7 +81,8 @@ class Run:
         self.result = await run_loop(
             question=QUESTION, system_prompt=SYSTEM, dataset="music", rule=self.rule,
             call_model=self.call_model, tools=self.tools, tool_schemas=SCHEMAS, emit=self.emit,
-            check_rule=self.check_rule, max_steps=self.max_steps, resend_reasoning=self.resend_reasoning)
+            check_rule=self.check_rule, max_steps=self.max_steps, resend_reasoning=self.resend_reasoning,
+            max_tool_calls_per_reply=self.max_tool_calls)
         return self.result
 
     def types(self):
@@ -363,3 +366,63 @@ async def test_ask_user_clarification_stops_the_run_cleanly():
     assert result.clarification == question
     assert ("clarification_requested", question) in run.events
     assert len(run.steps) == 1
+
+
+# --- the cap on tool calls per reply (D42, provisional) -------------------------------------------
+
+async def test_tool_calls_beyond_the_cap_are_refused_but_each_gets_a_reply():
+    many = reply(*[call("run_query", {"sql": f"SELECT {i}"}, f"c-{i}") for i in range(10)])
+    run = Run([many, answer_reply()], max_tool_calls=8)
+    result = await run.go()
+    assert result.status == "succeeded"
+    assert len(run.tools.calls) == 8
+    tool_msgs = [m for m in run.sent(1) if m["role"] == "tool"]
+    assert [m["tool_call_id"] for m in tool_msgs] == [f"c-{i}" for i in range(10)]  # the API needs all 10
+    assert all("too many tool calls in one reply (max 8)" in m["content"] for m in tool_msgs[8:])
+    assert any(t == "error" and p["kind"] == "too_many_tool_calls" for t, p in run.events)
+
+
+async def test_the_tool_call_cap_is_configurable():
+    many = reply(*[call("run_query", {"sql": f"SELECT {i}"}, f"c-{i}") for i in range(3)])
+    run = Run([many, answer_reply()], max_tool_calls=2)
+    await run.go()
+    assert len(run.tools.calls) == 2
+
+
+async def test_submit_answer_is_never_refused_by_the_cap():
+    calls = [call("run_query", {"sql": f"SELECT {i}"}, f"c-{i}") for i in range(3)]
+    calls.append(call("submit_answer", {"headline": "Done.", "kind": "other"}, "c-ans"))
+    run = Run([reply(*calls)], max_tool_calls=2)
+    result = await run.go()
+    assert result.status == "succeeded"
+
+
+# --- tool_error_unrecovered (D43) -----------------------------------------------------------------
+
+def failing_tools():
+    def broken(args):
+        raise RuntimeError('relation "trakcs" does not exist')
+    return FakeTools({"run_query": broken})
+
+
+async def test_queries_that_keep_failing_end_as_tool_error_unrecovered():
+    run = Run([tool_reply("run_query", {"sql": "SELECT * FROM trakcs"}) for _ in range(5)],
+              tools=failing_tools(), max_steps=5)
+    result = await run.go()
+    assert result.status == "failed"
+    assert result.failure[0] == "tool_error_unrecovered"
+    assert 'relation "trakcs" does not exist' in result.failure[1]
+
+
+async def test_a_step_cap_after_working_queries_is_still_step_limit():
+    script = [tool_reply("run_query", {"sql": "SELECT * FROM trakcs"}) for _ in range(2)]
+    script += [tool_reply("run_query", {"sql": "SELECT 1"}) for _ in range(3)]
+    run = Run(script, max_steps=5)
+
+    def sometimes(args):
+        if "trakcs" in args["sql"]:
+            raise RuntimeError('relation "trakcs" does not exist')
+        return {"columns": ["x"], "rows": [[1]], "row_count": 1, "truncated": False}
+    run.tools = FakeTools({"run_query": sometimes})
+    result = await run.go()
+    assert result.failure[0] == "step_limit"

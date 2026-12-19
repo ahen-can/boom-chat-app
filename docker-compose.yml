@@ -42,6 +42,7 @@ services:
       MODEL_ID: ${MODEL_ID:-deepseekv4.1-flash-1017}
       MAX_MODEL_CALLS: ${MAX_MODEL_CALLS:-2}
       MAX_STEPS: ${MAX_STEPS:-12}
+      MAX_TOOL_CALLS_PER_REPLY: ${MAX_TOOL_CALLS_PER_REPLY:-8}
       RESEND_REASONING: ${RESEND_REASONING:-on}
       APP_DSN: postgresql://app_user:${APP_DB_PASSWORD:-app}@db:5432/app
       READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}

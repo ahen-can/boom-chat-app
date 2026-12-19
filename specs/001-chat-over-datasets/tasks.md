@@ -106,7 +106,7 @@ description: "Task list for 001-chat-over-datasets"
 
 ### Implementation
 - [x] T029 [US1] `backend/app/rules/playlist.py` (port the research-phase pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`) (done 2026-12-19. `check_playlist` copied word for word, 25 rule tests pass, four deliberate breaks each caught. `verify_playlist` takes the listener, window and limits from the rule and the clock from the database (D38, D39); 25 tests in `test_verify.py`, two of them on the real dataset; six deliberate breaks each caught. Wired into the loop in T032)
-- [ ] T030 [US1] `backend/app/agent/tools.py`: MCP client (streamable HTTP) that lists the MCP tools and converts them to Chat Completions `tools`; local `submit_answer` and `ask_user_clarification` schemas per contracts/answer-schema.md
+- [x] T030 [US1] `backend/app/agent/tools.py`: MCP client (streamable HTTP) that lists the MCP tools and converts them to Chat Completions `tools`; local `submit_answer` and `ask_user_clarification` schemas per contracts/answer-schema.md (done 2026-12-19. One MCP session per run; `tools_unavailable` if it can't open (D43). 10 tests in `test_tools.py` against the real mcp container, including a write refused by the guard, the rule check through the real client, and the loop with real tools and a fake model)
 - [ ] T031 [US1] `backend/app/agent/prompts.py`: a stable system prompt with:
   - role and scope (decline off-topic)
   - **PostgreSQL 16 dialect**
@@ -115,7 +115,7 @@ description: "Task list for 001-chat-over-datasets"
   - plain-writing style rules
   - end with `submit_answer`
   - the dataset schema summary, ambiguous fields and stored clarifications
-- [ ] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Still to do: plug it into the executor's `_think()`, once the MCP client (T030) and the system prompt (T031) exist, since both are its inputs)
+- [ ] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Since step 4e: a cap of 8 tool calls per reply (D42, provisional) and `tool_error_unrecovered` (D43). Still to do: plug it into the executor's `_think()`, once the MCP client (T030) and the system prompt (T031) exist, since both are its inputs)
 - [ ] T033 [US1] `backend/app/api/events.py`: SSE endpoint per contract (replay from the database, poll every 250 ms, `end` event)
 - [ ] T034 [US1] `backend/app/static/` (index.html, app.js, styles.css):
   - dataset picker and question box (Run disabled while pending; one key per click; retry with the same key on network error)

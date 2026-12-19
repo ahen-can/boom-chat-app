@@ -6,12 +6,13 @@ import pytest
 from app.messages import CATALOGUE, failure
 
 # The types research.md R9 commits to, plus missing_api_key, provider_rejected_request
-# and internal_error (decision log D18).
+# and internal_error (decision log D18), and tools_unavailable (D43).
 REQUIRED = {
     "provider_timeout", "provider_rate_limited", "out_of_credits", "auth_failed",
     "provider_unavailable", "step_limit", "tool_error_unrecovered", "interrupted_by_restart",
     "needs_clarification", "rule_failed", "no_valid_answer",
     "missing_api_key", "provider_rejected_request", "internal_error",
+    "tools_unavailable",  # D43: the MCP server can't be reached when a run starts
 }
 STATUSES = {"failed", "needs_clarification", "succeeded_rule_failed"}
 

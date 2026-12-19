@@ -108,6 +108,13 @@ CATALOGUE: dict[str, Failure] = {
             "Run the question again.",
         ),
         Failure(
+            "tools_unavailable",
+            "The database tools could not be reached, so the question could not be worked on.",
+            _NO_ANSWER,
+            "No model call was made, so nothing was billed.",
+            "Try again in a minute. If it keeps happening, check that the mcp container is running (`docker compose ps`).",
+        ),
+        Failure(
             "interrupted_by_restart",
             "The service restarted while this run was in progress.",
             _NO_ANSWER,

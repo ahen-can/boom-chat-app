@@ -9,7 +9,11 @@
             MCP tool               run it; the result (or its error) goes back as a `tool` message
             submit_answer          validate; valid -> rule check -> finished
             ask_user_clarification stop: needs_clarification (answering it comes in a later phase)
-    no answer after max_steps -> failed: step_limit
+    no answer after max_steps -> failed: step_limit, or tool_error_unrecovered when every
+                                 tool call in the last 3 steps failed (D43)
+
+At most max_tool_calls_per_reply MCP tool calls run per reply (D42, provisional); the rest
+get an error reply, because the API needs one `tool` message per tool call.
 
 Everything outside the loop comes in as an argument, so tests use fakes and the executor
 passes the real things:
@@ -121,11 +125,14 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                    call_model: Callable[..., Awaitable[ModelReply]], tools: Any,
                    tool_schemas: list[dict[str, Any]], emit: Emit,
                    check_rule: Callable[..., Awaitable[dict[str, Any]]],
-                   max_steps: int = 12, resend_reasoning: bool = True) -> LoopResult:
+                   max_steps: int = 12, resend_reasoning: bool = True,
+                   max_tool_calls_per_reply: int = 8) -> LoopResult:
     messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt},
                                       {"role": "user", "content": question}]
     mcp_tools = {s["function"]["name"] for s in tool_schemas} - LOCAL_TOOLS
     corrected: set[str] = set()  # broken-reply kinds that already got their one correction
+    all_failed: list[bool] = []  # per step: did it make tool calls, all of which failed?
+    last_error = ""
 
     def failed(type_: str, detail: str | None, step: int) -> LoopResult:
         return LoopResult("failed", messages, failure=(type_, detail), steps=step)
@@ -148,6 +155,7 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
             if not await broken("raw_tool_text", reply.malformed, step):
                 return failed("no_valid_answer", f"{reply.malformed}, twice", step)
             messages.append({"role": "user", "content": NUDGES["raw_tool_text"]})
+            all_failed.append(False)
             continue
         if not reply.tool_calls:
             if reply.finish_reason == "length":
@@ -157,6 +165,7 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                 if not await broken("cut_off", detail, step):
                     return failed("no_valid_answer", f"{detail}, twice", step)
                 messages.append({"role": "user", "content": NUDGES["cut_off"]})
+                all_failed.append(False)
                 continue
             if reply.content:
                 await emit("model_note", {"step": step, "text": reply.content})
@@ -164,6 +173,7 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
             if not await broken("no_tool_call", "the model replied with text instead of submit_answer", step):
                 return failed("no_valid_answer", "plain text instead of submit_answer, twice", step)
             messages.append({"role": "user", "content": NUDGES["no_tool_call"]})
+            all_failed.append(False)
             continue
 
         # --- tool calls ---
@@ -171,6 +181,8 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
             await emit("model_note", {"step": step, "text": reply.content})
         messages.append(_assistant_message(reply))
 
+        ran = failures = 0
+        refused = False
         for call in reply.tool_calls:
             try:
                 args = json.loads(call.arguments or "{}")
@@ -199,12 +211,23 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                 content = f"Error: unknown tool {call.name!r}"
             elif bad_json:
                 content = f"Error: {bad_json}"
+            elif ran >= max_tool_calls_per_reply:
+                content = (f"Error: too many tool calls in one reply (max {max_tool_calls_per_reply}). "
+                           "This one was not run; ask for it again in your next reply if you still need it.")
+                if not refused:
+                    refused = True
+                    await emit("error", {"step": step, "kind": "too_many_tool_calls",
+                                         "detail": f"{len(reply.tool_calls)} tool calls, max {max_tool_calls_per_reply}",
+                                         "retrying": True})
             else:
+                ran += 1
                 await emit("tool_call_started", {"step": step, "tool": call.name, "arguments": args})
                 try:
                     result = await tools.call(call.name, args)
                 except Exception as e:  # SQL errors, refusals, timeouts: the model can fix its query
                     content = f"Error: {e}"
+                    failures += 1
+                    last_error = str(e)
                     await emit("tool_call_finished", {"step": step, "tool": call.name, "ok": False,
                                                       "error": str(e)})
                 else:
@@ -213,7 +236,12 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                                                       "summary": _summary(result)})
             # Results go back as JSON; errors as plain text, which the model reads more easily.
             messages.append({"role": "tool", "tool_call_id": call.id, "content": content})
+        all_failed.append(ran > 0 and failures == ran)
 
+    recent = all_failed[-3:]
+    if len(recent) == min(3, max_steps) and all(recent):
+        return failed("tool_error_unrecovered",
+                      f"every tool call in the last {len(recent)} steps failed; last error: {last_error}", max_steps)
     return failed("step_limit", f"no valid answer after {max_steps} model calls", max_steps)
 
 

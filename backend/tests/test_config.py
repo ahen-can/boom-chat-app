@@ -8,8 +8,10 @@ from app.config import ConfigError, load_settings
 def test_defaults(monkeypatch):
     monkeypatch.delenv("MAX_STEPS", raising=False)
     monkeypatch.delenv("RESEND_REASONING", raising=False)
+    monkeypatch.delenv("MAX_TOOL_CALLS_PER_REPLY", raising=False)
     s = load_settings()
     assert s.max_steps == 12
+    assert s.max_tool_calls_per_reply == 8
     assert s.resend_reasoning is True
 
 
