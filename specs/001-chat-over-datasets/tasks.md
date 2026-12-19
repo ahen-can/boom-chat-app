@@ -94,7 +94,7 @@ description: "Task list for 001-chat-over-datasets"
   - a track never played by the listener
   - a duration in seconds vs ms
   - **renamed fields** via the mapping
-- [ ] T027 [P] [US1] `backend/tests/test_loop.py` (FakeModel):
+- [x] T027 [P] [US1] `backend/tests/test_loop.py` (FakeModel): (written 2026-12-19: 30 tests, failing on a placeholder until T032. Also covers the rule check after a valid answer, tool errors sent back to the model, the answer schema, a configurable step cap, and `ask_user_clarification` stopping the run. The loop gets the model, tools, trace and rule check as arguments, so these tests need no database)
   - parallel tool calls each get a `tool` message
   - model narration recorded as `model_note`
   - an invalid `submit_answer` is sent back once
