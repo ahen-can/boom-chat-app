@@ -73,3 +73,14 @@ So the flags reach the model, and it treats them as "check before relying" rathe
 
 After option (a) (D55), the same question from the page, run b370b235: the model asked on its first call, "What unit is tracks.length stored in?", options milliseconds, seconds, minutes, and why: "sample values like 277221 suggest milliseconds but I shouldn't guess". Answered "milliseconds" on the page; the same run continued: 11 calls in all, ₹0.90, 8 songs, 29.0 min, rule check passed. 11 of the 12 allowed steps: the closest a real run has come to the cap (D41).
 
+## Phase 7 check, 2026-12-20: a real restart during a run
+
+Run 26a021bb, the playlist question from the CLI in a separate container (so the restart didn't kill the client), with the run open in a browser. `docker compose restart backend` was sent at 20:30:14 UTC while call 2 was in flight.
+
+- The old process didn't stop at once. uvicorn logged "Waiting for connections to close": the two open live streams (CLI and browser) never close by themselves, so it waited until Docker's 10 s stop timeout killed it. Meanwhile the run kept going and made calls 3 to 7; call 7 was in flight at the kill. The restart took 11.6 s; the backend answered again after 13.9 s.
+- On start, recovery logged "1 interrupted runs failed, 0 queued runs restarted". No model call was made after the restart.
+- The CLI reconnected with `Last-Event-ID`, printed the catalogue message ("The service restarted while this run was in progress. … no second paid call was made. Run the question again.") and exited 1. The browser reconnected by itself and showed the same message, with the detail only in the trace.
+- The run records 6 model calls; the 7th, cut off, has no recorded usage but may have been billed, as the message says. Cost ₹0.27.
+
+Finding: open streams make a planned restart slow and let the old process keep paying for calls whose results are thrown away. uvicorn's `--timeout-graceful-shutdown` (0.58.0 has it) would end the wait after a few seconds; proposed, not built.
+

@@ -160,13 +160,15 @@ Built 2026-12-19 (D54): 24 flag-rule tests (`test_profile.py`) and 11 flow tests
 
 ## Phase 7: User Story 6, trustworthy history across restarts (P2)
 
-- [ ] T044 [P] [US6] `backend/tests/test_recovery.py`:
+- [x] T044 [P] [US6] `backend/tests/test_recovery.py`:
   - `running`/`waiting_for_model` → failed `interrupted_by_restart`
   - `queued` → re-queued
   - `needs_clarification` → unchanged
   - no model call made during recovery
-- [ ] T045 [US6] `backend/app/runs/recovery.py`, wired into the lifespan
-- [ ] T046 [US6] The client and CLI show catalogue messages as headlines and technical detail only in the trace
+- [x] T045 [US6] `backend/app/runs/recovery.py`, wired into the lifespan
+- [x] T046 [US6] The client and CLI show catalogue messages as headlines and technical detail only in the trace
+
+Built 2026-12-20 (D58): 6 recovery tests written first (3 failed before the code; the other 3 check what must stay true), a CLI and a page test for T046. Breaks caught: 6 of 6. Recovery tests 20/20 rounds. Real restart check (run 26a021bb, ₹0.27): the CLI and the page both showed the restart message, no call after the restart. Found: open live streams hold a planned restart for Docker's full 10 s while the old process keeps calling the model; `--timeout-graceful-shutdown` proposed, not built.
 
 ## Phase 8: User Story 5, attach another dataset, including your own (P2)
 
