@@ -107,7 +107,7 @@ description: "Task list for 001-chat-over-datasets"
 ### Implementation
 - [x] T029 [US1] `backend/app/rules/playlist.py` (port the research-phase pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`) (done 2026-12-19. `check_playlist` copied word for word, 25 rule tests pass, four deliberate breaks each caught. `verify_playlist` takes the listener, window and limits from the rule and the clock from the database (D38, D39); 25 tests in `test_verify.py`, two of them on the real dataset; six deliberate breaks each caught. Wired into the loop in T032)
 - [x] T030 [US1] `backend/app/agent/tools.py`: MCP client (streamable HTTP) that lists the MCP tools and converts them to Chat Completions `tools`; local `submit_answer` and `ask_user_clarification` schemas per contracts/answer-schema.md (done 2026-12-19. One MCP session per run; `tools_unavailable` if it can't open (D43). 10 tests in `test_tools.py` against the real mcp container, including a write refused by the guard, the rule check through the real client, and the loop with real tools and a fake model)
-- [ ] T031 [US1] `backend/app/agent/prompts.py`: a stable system prompt with:
+- [x] T031 [US1] `backend/app/agent/prompts.py`: a stable system prompt with: (done 2026-12-19, D44. The rule's numbers go in the user message so the system prompt stays cacheable; the ambiguity flags and stored clarifications are inputs, filled in by T042 and T043. 16 tests in `test_prompts.py`, one against the real music schema)
   - role and scope (decline off-topic)
   - **PostgreSQL 16 dialect**
   - use only tool results
