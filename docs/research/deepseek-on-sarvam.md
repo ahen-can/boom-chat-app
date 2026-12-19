@@ -71,3 +71,5 @@ Run 6c1455d6, the playlist question from the page, with no stored answers. The p
 
 So the flags reach the model, and it treats them as "check before relying" rather than "always ask". Whether to make asking compulsory is an open decision (see tasks.md, Phase 6).
 
+After option (a) (D55), the same question from the page, run b370b235: the model asked on its first call, "What unit is tracks.length stored in?", options milliseconds, seconds, minutes, and why: "sample values like 277221 suggest milliseconds but I shouldn't guess". Answered "milliseconds" on the page; the same run continued: 11 calls in all, ₹0.90, 8 songs, 29.0 min, rule check passed. 11 of the 12 allowed steps: the closest a real run has come to the cap (D41).
+

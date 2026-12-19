@@ -132,7 +132,7 @@ async def test_the_flags_reach_the_prompt_and_the_datasets_list(fresh_schema):
         await wait_for_status(client, await start(client))
         datasets = (await client.get("/api/datasets")).json()
     system = model.calls[0][0]["content"]
-    assert "# Possibly ambiguous" in system and "- tracks.length:" in system
+    assert "## Units: ask before using" in system and "- tracks.length:" in system
     music = next(d for d in datasets if d["name"] == "music")
     assert [f["field"] for f in music["ambiguous_fields"]] == ["tracks.length"]
     assert music["clarifications"] == []

@@ -118,15 +118,46 @@ def test_the_tool_call_limit_in_the_prompt_follows_the_setting():
     assert "up to 3" in system_prompt("music", schema(), max_tool_calls=3)
 
 
+UNIT = {"field": "tracks.length", "reason": "an integer quantity with no unit", "kind": "unit"}
+TIMES = [{"field": "plays.logged_at", "reason": "one of 2 time columns", "kind": "time"},
+         {"field": "plays.played_at", "reason": "one of 2 time columns", "kind": "time"}]
+
+
+def section(text, title):
+    start = text.index(title)
+    return text[start:text.index("\n\n", start)]
+
+
 def test_no_ambiguity_section_until_there_is_something_in_it():
     plain = system_prompt("music", schema())
     assert "# Possibly ambiguous" not in plain
-    flagged = system_prompt("music", schema(), ambiguous=["tracks.length: a number with no unit"],
-                            clarifications=[("tracks.length", "milliseconds")])
+    flagged = system_prompt("music", schema(), ambiguous=[UNIT, *TIMES])
     assert "# Possibly ambiguous" in flagged
-    assert "tracks.length: a number with no unit" in flagged
-    assert "tracks.length means: milliseconds" in flagged
     assert flagged.index("# Possibly ambiguous") < flagged.index("<schema dataset")
+
+
+def test_a_flagged_unit_must_be_asked_about_even_when_samples_suggest_one():
+    """Phase 6 option (a), D55: the real model inferred ms from samples and never asked."""
+    text = system_prompt("music", schema(), ambiguous=[UNIT, *TIMES])
+    ask = section(text, "## Units: ask before using")
+    assert "- tracks.length: an integer quantity with no unit" in ask
+    assert "call ask_user_clarification" in ask and "even if the sample values suggest a unit" in ask
+    assert "plays.played_at" not in ask
+
+
+def test_time_columns_are_checked_and_asked_about_only_if_the_choice_matters():
+    text = system_prompt("music", schema(), ambiguous=[UNIT, *TIMES])
+    times = section(text, "## Time columns: ask if the choice matters")
+    assert "- plays.logged_at" in times and "- plays.played_at" in times
+    assert "would change the answer" in times
+
+
+def test_answered_fields_are_not_asked_again():
+    text = system_prompt("music", schema(), ambiguous=[UNIT, *TIMES],
+                         clarifications=[("tracks.length", "milliseconds")])
+    assert "## Units: ask before using" not in text  # nothing left to ask about
+    assert "tracks.length means: milliseconds" in section(text, "## Answers the user has already given")
+    assert "## Time columns: ask if the choice matters" in text
 
 
 def test_nothing_that_varies_per_run_is_in_the_system_prompt():

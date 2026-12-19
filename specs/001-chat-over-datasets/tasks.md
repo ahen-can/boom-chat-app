@@ -156,6 +156,8 @@ Built 2026-12-19 (D53): 11 CLI tests (`test_cli.py`) and 13 save tests (`test_qu
 
 Built 2026-12-19 (D54): 24 flag-rule tests (`test_profile.py`) and 11 flow tests (`test_clarification.py`), written first; 2 page tests; the CLI's exit-3 message. Deliberate breaks caught: 9 of 9. The concurrent-answer test passed 30 of 30 with the row lock and failed 10 of 10 without it. Checked in a browser against the scripted demo (the form, the click, the resumed run). The T043 notes: (1) every unanswered tool call gets a reply before resuming, tested; (2) a resumed run gets a fresh correction allowance (decision 1a); (3) a crashed rule check keeps its label, left out on purpose (decision 2a). `POST /api/datasets/{name}/refresh` moved to T048.
 
+**Phase 6 checkpoint (2026-12-19):** the real model at first asked nothing (it read the unit from samples); D55 makes flagged units compulsory to ask about. Re-check: it asked about `tracks.length` on its first call, the answer from the page resumed the run, and the rule check passed (₹0.90, 11 of 12 steps). ₹1.34 for the phase.
+
 ## Phase 7: User Story 6, trustworthy history across restarts (P2)
 
 - [ ] T044 [P] [US6] `backend/tests/test_recovery.py`:

@@ -132,7 +132,7 @@ class Executor:
                 answers = await self._profile(dataset, tables, flags)
                 prompt = system_prompt(dataset, render_schema(dataset, tables),
                                        max_tool_calls=s.max_tool_calls_per_reply,
-                                       ambiguous=[f"{f['field']}: {f['reason']}" for f in flags],
+                                       ambiguous=flags,
                                        clarifications=sorted(answers.items()))
                 resume = None
                 if run["messages"]:  # paused for a clarification, now answered

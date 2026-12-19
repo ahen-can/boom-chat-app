@@ -99,7 +99,7 @@ def render_schema(dataset: str, tables: list[dict[str, Any]], *, budget_chars: i
 
 
 def system_prompt(dataset: str, schema_text: str, *, max_tool_calls: int = 8,
-                  ambiguous: Iterable[str] = (), clarifications: Iterable[tuple[str, str]] = ()) -> str:
+                  ambiguous: Iterable[dict[str, str]] = (), clarifications: Iterable[tuple[str, str]] = ()) -> str:
     ambiguous, clarifications = list(ambiguous), list(clarifications)
     parts = [f"""# Role
 You answer questions about one dataset, "{dataset}": a PostgreSQL 16 database described in <schema> below. The people asking are not database experts. They want a clear answer they can act on, and they can see every query you run. If a question has nothing to do with this dataset, say so briefly through submit_answer (kind "other") instead of answering it, because answers here must come from the data.
@@ -121,13 +121,31 @@ Finish every run by calling submit_answer:
 - When the question says a rule applies, include field_mapping: the table and column names that hold each field. Names only; the check reads the values itself.
 - If no valid answer exists in the data, say so in the headline and explain why in notes."""]
     if ambiguous or clarifications:
-        lines = ["# Possibly ambiguous",
-                 "Ask with ask_user_clarification before relying on these, unless answered below."]
-        lines += [f"- {a}" for a in ambiguous]
+        # Units must be asked about: the real model read "ms" off the samples and never asked
+        # (Phase 6 check, D55). Time columns only when the choice changes the answer: the
+        # model showed it can check that itself. Answered fields aren't asked about again.
+        answered = {field for field, _ in clarifications}
+        open_ = [a for a in ambiguous if a["field"] not in answered]
+        units = [a for a in open_ if a.get("kind") == "unit"]
+        times = [a for a in open_ if a.get("kind") != "unit"]
+        sections = ["# Possibly ambiguous"]
+        if units:
+            sections.append("\n".join([
+                "## Units: ask before using",
+                "Before relying on one of these columns, call ask_user_clarification to ask the user its unit, "
+                "even if the sample values suggest a unit. A wrong unit gives a confident wrong answer, and "
+                "the user's answer is remembered for the dataset, so this is asked once.",
+                *[f"- {a['field']}: {a['reason']}" for a in units]]))
+        if times:
+            sections.append("\n".join([
+                "## Time columns: ask if the choice matters",
+                "These tables have more than one time column. Check whether using one or the other would change "
+                "the answer; if it would, call ask_user_clarification instead of choosing.",
+                *[f"- {a['field']}: {a['reason']}" for a in times]]))
         if clarifications:
-            lines.append("Answers the user has already given:")
-            lines += [f"- {field} means: {answer}" for field, answer in clarifications]
-        parts.append("\n".join(lines))
+            sections.append("\n".join(["## Answers the user has already given",
+                                        *[f"- {field} means: {answer}" for field, answer in clarifications]]))
+        parts.append("\n\n".join(sections))
     parts.append(f'<schema dataset="{_one_line(dataset)}">\n{schema_text}\n</schema>')
     return "\n\n".join(parts) + "\n"
 
