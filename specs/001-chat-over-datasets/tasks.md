@@ -105,7 +105,7 @@ description: "Task list for 001-chat-over-datasets"
 - [ ] T028 [P] [US1] `backend/tests/test_sse.py`: events stream in order; reconnecting with `Last-Event-ID` replays only the missed events; the stream ends at a terminal state
 
 ### Implementation
-- [ ] T029 [US1] `backend/app/rules/playlist.py` (port the research-phase pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`)
+- [x] T029 [US1] `backend/app/rules/playlist.py` (port the research-phase pure `check_playlist`) and `backend/app/rules/verify.py` (builds a quoted-identifier verification query from `field_mapping`, runs it through MCP `run_query`, returns `{passed, violations, data}`) (done 2026-12-19. `check_playlist` copied word for word, 25 rule tests pass, four deliberate breaks each caught. `verify_playlist` takes the listener, window and limits from the rule and the clock from the database (D38, D39); 25 tests in `test_verify.py`, two of them on the real dataset; six deliberate breaks each caught. Wired into the loop in T032)
 - [ ] T030 [US1] `backend/app/agent/tools.py`: MCP client (streamable HTTP) that lists the MCP tools and converts them to Chat Completions `tools`; local `submit_answer` and `ask_user_clarification` schemas per contracts/answer-schema.md
 - [ ] T031 [US1] `backend/app/agent/prompts.py`: a stable system prompt with:
   - role and scope (decline off-topic)

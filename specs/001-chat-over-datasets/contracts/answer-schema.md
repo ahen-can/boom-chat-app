@@ -19,7 +19,8 @@ These two tools are offered alongside the MCP tools. A run ends only through `su
     "tracks_table": "tracks", "track_id": "id", "artist": "artist_id",
     "duration": "length", "duration_unit": "ms",
     "plays_table": "plays", "plays_track": "track_id", "played_at": "played_at",
-    "listener_column": "listener_id", "listener_value": "1"
+    "listener_column": "listener_id", "listener_value": "1",
+    "listeners_table": "listeners", "listener_id_column": "id", "listener_handle_column": "handle"
   },
   "notes": "optional: caveats, e.g. no valid answer exists and why"
 }
@@ -27,6 +28,9 @@ These two tools are offered alongside the MCP tools. A run ends only through `su
 - `table` is required when `kind` is `comparison`; every column has a label, and units where values are quantities.
 - `selections` with reasons are required when `kind` is `recommendation`.
 - `field_mapping` is required when the run has a rule. The rule check builds its verification query from it, with identifiers quoted and the query sent through the read-only path. No column name is hardcoded.
+- `field_mapping` supplies names only. The listener, the window and the limits come from the run's rule, never from the answer (D38, D39). The rule check finds the listener itself: it looks up the rule's handle in `listeners_table.listener_handle_column` and reads `listener_id_column`. Zero or several matches fail the check.
+- `listener_value` is optional. It is never used to read data. If it is given and differs from the id found by handle, the check reports a violation.
+- `selections[].id` are the track ids the check fetches. A missing id, or one picked twice, is a violation.
 
 ## `ask_user_clarification`
 ```json
