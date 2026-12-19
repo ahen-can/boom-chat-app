@@ -121,7 +121,7 @@ description: "Task list for 001-chat-over-datasets"
   - dataset picker and question box (Run disabled while pending; one key per click; retry with the same key on network error)
   - answer panel: headline first, then the table with units or the selections with reasons, then the rule-check badge
   - live trace panel: one row per tool call with inputs, status, short result or error
-- [ ] T035 [US1] Real-model smoke check (manual, a few rupees): the playlist question end to end; record the result in `docs/research/deepseek-on-sarvam.md`
+- [x] T035 [US1] Real-model smoke check (manual, a few rupees): the playlist question end to end; record the result in `docs/research/deepseek-on-sarvam.md` (done 2026-12-19: two runs, both passed the rule check; with reasoning resent 5 steps, 20 s, ₹0.52; without, 10 steps, 34 s, ₹0.55, one reply cut off. Results in `docs/research/deepseek-on-sarvam.md`; `max_tokens` flagged as D49)
 
 **Checkpoint**: MVP. A question in the client produces a rule-checked answer with a live trace.
 

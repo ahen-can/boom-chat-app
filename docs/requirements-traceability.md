@@ -22,7 +22,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 | F3 | "Users can ask a question, save it, and run it again as the data changes." | FR-019, FR-020, FR-023, FR-028 | data-model (`saved_questions`, `runs`) | T036–T040 | `test_cli.py`, demo | Planned |
 | F4 | "Choose a user and a dataset for your demo." | Assumptions (persona `asha_commutes`, music dataset) | R11 | T002 | `datasets/music/DATASET.md` | Built |
 | F5 | "We'll provide Sarvam model credits." | FR-009, FR-034 | R2, R13 | T016, T017 | Tests run with no key (SC-003) | Planned |
-| F6 | "Choose a question that fits your dataset and involves a rule you can verify." | FR-015, SC-001 | R3 (`submit_answer`), contracts/answer-schema | T026, T029 | `test_rule.py`, `test_verify.py` | In progress (step 4b: the rule and its database check are built and tested, 50 tests, including a valid playlist from the real data. Since step 4g the executor runs the check on every answer to a question with a rule; a production-path test with the real MCP server fails a wrong playlist. Not yet run on a real model's answer: T035) |
+| F6 | "Choose a question that fits your dataset and involves a rule you can verify." | FR-015, SC-001 | R3 (`submit_answer`), contracts/answer-schema | T026, T029 | `test_rule.py`, `test_verify.py` | In progress (the rule check is built and tested, and on 2026-12-19 the first two real-model answers both passed it (T035, docs/research/deepseek-on-sarvam.md). SC-001 asks for 9 of 10, not yet measured) |
 | F7 | "After a week of new listening history, you want a fresh playlist and you still want to see last week's." | FR-022, FR-024, FR-028 | D14 (runs keep a snapshot) | T039, T044 | Demo: both history entries | Planned |
 
 ## What to build
