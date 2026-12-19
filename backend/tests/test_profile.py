@@ -25,7 +25,7 @@ def test_the_music_data_flags_length_and_the_two_play_timestamps():
     flags = ambiguous_fields(MUSIC)
     assert [f["field"] for f in flags] == ["plays.logged_at", "plays.played_at", "tracks.length"]
     reasons = {f["field"]: f["reason"] for f in flags}
-    assert "unit" in reasons["tracks.length"]
+    assert reasons["tracks.length"] == "an integer quantity with no unit in its name (units are not stored)"
     assert "played_at" in reasons["plays.logged_at"] and "logged_at" in reasons["plays.played_at"]
 
 

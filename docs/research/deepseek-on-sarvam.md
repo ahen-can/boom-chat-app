@@ -65,3 +65,9 @@ The difference is the one the batch guarantees: Wild Tides leads question 2 with
 
 Seen in the traces: the model sometimes sends two tool calls in one reply (shown as two calls under the same step), and it resolved the listener by handle and the 2-day window with `now()` on its own.
 
+## Phase 6 check, 2026-12-19: does the model ask?
+
+Run 6c1455d6, the playlist question from the page, with no stored answers. The prompt's "Possibly ambiguous" section listed `plays.logged_at`, `plays.played_at` and `tracks.length` with "Ask with ask_user_clarification before relying on these, unless answered below." The model did not ask. It settled both itself from the data: lengths are milliseconds ("277221 = 4:37"), and `played_at` and `logged_at` "yield the identical set of 469 candidate tracks, so the choice does not affect the result". 9 calls, 80% of input cached, ₹0.44, 7 songs, 29.9 min, rule check passed.
+
+So the flags reach the model, and it treats them as "check before relying" rather than "always ask". Whether to make asking compulsory is an open decision (see tasks.md, Phase 6).
+

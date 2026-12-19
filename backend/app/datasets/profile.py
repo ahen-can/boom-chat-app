@@ -49,8 +49,9 @@ def ambiguous_fields(tables: list[dict[str, Any]]) -> list[dict[str, str]]:
             name, type_ = c["name"], str(c.get("type", "")).lower()
             words = _words(name)
             if type_.startswith(NUMERIC) and words & QUANTITY and not words & UNITS:
+                article = "an" if type_[0] in "aeiou" else "a"
                 flags.append({"field": f"{t['table']}.{name}",
-                              "reason": f"a {type_} quantity with no unit in its name (units are not stored)"})
+                              "reason": f"{article} {type_} quantity with no unit in its name (units are not stored)"})
             elif name in times and len(times) >= 2:
                 others = ", ".join(x for x in times if x != name)
                 flags.append({"field": f"{t['table']}.{name}",
