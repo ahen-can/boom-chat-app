@@ -205,7 +205,7 @@ function drawAnswer(v, runId) {
         v.rule.violations.length ? el("ul", {}, v.rule.violations.map((x) => el("li", { class: "bad" }, x))) : null,
         v.rule.evidence ? drawEvidence(v.rule.evidence) : null);
       case "failure": return el("div", {}, el("p", { class: "bad" }, v.failure.message),
-        v.failure.detail ? el("p", { class: "meta" }, `Detail: ${v.failure.detail}`) : null);
+        v.failure.hasDetail ? el("p", { class: "meta" }, "The technical detail is in the trace below.") : null);
       case "clarification": return drawClarification(v.clarification, runId);
       default: return null;
     }

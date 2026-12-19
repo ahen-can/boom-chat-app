@@ -104,7 +104,8 @@ export function answerView(run, clarification = null, stored = []) {
   const v = { order: [] };
   if (run.status === "failed") {
     const f = run.failure || {};
-    v.failure = { type: f.type, message: f.message || "The run failed.", detail: f.detail || null };
+    // The catalogue message is the result; status codes and request ids stay in the trace (T046).
+    v.failure = { type: f.type, message: f.message || "The run failed.", hasDetail: Boolean(f.detail) };
     v.order.push("failure");
     return v;
   }

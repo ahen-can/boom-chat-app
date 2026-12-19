@@ -89,8 +89,8 @@ class Executor:
         task.add_done_callback(self._tasks.discard)
 
     async def shutdown(self) -> None:
-        """On server stop: cancel unfinished runs. Phase 7's recovery marks them
-        `failed (interrupted_by_restart)` on the next start."""
+        """On server stop: cancel unfinished runs. runs/recovery.py marks them
+        `failed (interrupted_by_restart)` on the next start (D58)."""
         for task in list(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)

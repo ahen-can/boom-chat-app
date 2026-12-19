@@ -154,6 +154,21 @@ async def test_exit_codes_follow_the_contract(fresh_schema, script, check, expec
         assert w in out.getvalue(), (w, out.getvalue())
 
 
+async def test_a_failure_leads_with_the_message_and_keeps_the_detail_in_the_trace(fresh_schema):
+    """T046: the catalogue message is the result; the status code and request id appear once, in the trace."""
+    from app.agent.model import ModelError
+    model = FakeModel([ModelError("auth_failed", "HTTP 403 request_id=req_7f3a", retryable=False)])
+    async with running_app(model, schema=fresh_schema) as (plain, app):
+        out = io.StringIO()
+        code = await cli.run_question(PLAIN, client=client_for(app)[0], out=out, sleep=no_wait)
+    text = out.getvalue()
+    assert code == 1
+    result = text[text.index("FAILED: "):]
+    assert "API key" in result.splitlines()[0]          # the catalogue message, first
+    assert "req_7f3a" not in result                      # no technical detail in the result
+    assert text.count("req_7f3a") == 1 and text.index("req_7f3a") < text.index("FAILED: ")  # once, in the trace
+
+
 async def test_an_unknown_question_exits_1_with_the_reason(fresh_schema):
     async with running_app(FakeModel([answer_reply()]), schema=fresh_schema) as (plain, app):
         out = io.StringIO()

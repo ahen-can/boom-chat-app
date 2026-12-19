@@ -104,7 +104,8 @@ def format_answer(run: dict[str, Any], clarification: dict[str, Any] | None = No
     status = run.get("status")
     if status == "failed":
         f = run.get("failure") or {}
-        return [f"FAILED: {f.get('message', 'the run failed')}"] + ([f"  detail: {f['detail']}"] if f.get("detail") else [])
+        # The catalogue message is the result; the technical detail was printed in the trace (T046).
+        return [f"FAILED: {f.get('message', 'the run failed')}"]
     if status == "needs_clarification":
         q = clarification or {}
         lines = [f"Open the app and answer: {q.get('question', 'the model asked a question about the data')}"]

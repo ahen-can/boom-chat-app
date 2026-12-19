@@ -30,6 +30,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from app.agent.gate import ModelGate
 from app.agent.model import Model, SarvamModel
+from app.runs.recovery import recover
 from app.api import catalog  # noqa: F401  (adds the read-only list routes to the runs router)
 from app.api import clarifications  # noqa: F401  (adds the clarification answer route to the runs router)
 from app.api.events import ApiError  # also adds the events route to the runs router
@@ -87,6 +88,7 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None,
         extra = {"check_rule": check_rule} if check_rule else {}
         executor = Executor(pool, the_model, gate, redact, settings=settings, tools_factory=tools_factory, **extra)
         app.state.ctx = AppContext(settings, pool, the_model, redact, gate, executor)
+        await recover(pool, executor, redact)  # before serving: unfinished runs from a previous process (D58)
         try:
             yield
         finally:

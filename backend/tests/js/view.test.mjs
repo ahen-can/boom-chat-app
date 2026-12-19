@@ -141,12 +141,14 @@ test("a failed rule check keeps the answer and lists the violations", () => {
   assert.deepEqual(v.rule.violations, ["artist 7 appears twice"]);
 });
 
-test("a failed run shows the catalogue message and detail, and no answer", () => {
+test("a failed run leads with the catalogue message; the technical detail stays in the trace (T046)", () => {
   const v = answerView({ status: "failed", answer: null,
                          failure: { type: "tools_unavailable", message: "The data tools could not be reached. No model call was made, so nothing was billed.", detail: "ConnectError" } });
   assert.deepEqual(v.order, ["failure"]);
-  assert.match(v.failure.message, /nothing was billed/);
-  assert.equal(v.failure.detail, "ConnectError");
+  assert.deepEqual(v.failure, { type: "tools_unavailable",
+                                message: "The data tools could not be reached. No model call was made, so nothing was billed.",
+                                hasDetail: true });
+  assert.equal(JSON.stringify(v).includes("ConnectError"), false);
 });
 
 test("a run waiting for clarification shows the question", () => {
