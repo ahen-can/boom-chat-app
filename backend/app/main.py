@@ -19,7 +19,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from importlib import metadata, resources
-from typing import Any
+from typing import Any, Awaitable, Callable
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -57,8 +57,11 @@ class AppContext:
     executor: Executor
 
 
-def create_app(settings: Settings | None = None, *, model: Model | None = None) -> FastAPI:
-    """Build the app. Tests pass their own settings and a FakeModel (dependency injection)."""
+def create_app(settings: Settings | None = None, *, model: Model | None = None,
+               tools_factory: Callable[[], Any] | None = None,
+               check_rule: Callable[..., Awaitable[dict[str, Any]]] | None = None) -> FastAPI:
+    """Build the app. Tests pass their own settings, a FakeModel, and a fake MCP session
+    factory and rule check (dependency injection)."""
     settings = settings or load_settings()
 
     @asynccontextmanager
@@ -73,7 +76,8 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None) 
         )
         redact = Redactor.from_settings(settings)
         gate = ModelGate(settings.max_model_calls)  # one gate for the whole backend: web and CLI runs share it
-        executor = Executor(pool, the_model, gate, redact)
+        extra = {"check_rule": check_rule} if check_rule else {}
+        executor = Executor(pool, the_model, gate, redact, settings=settings, tools_factory=tools_factory, **extra)
         app.state.ctx = AppContext(settings, pool, the_model, redact, gate, executor)
         try:
             yield

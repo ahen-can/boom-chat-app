@@ -135,3 +135,43 @@ class FakeTools:
             raise KeyError(f"FakeTools has no result for {name!r}")
         result = self.results[name]
         return result(arguments) if callable(result) else result
+
+
+# ---------------------------------------------------------------- a fake MCP session
+
+FAKE_TABLES = [{"table": "tracks", "row_count": 3, "columns": [{"name": "id", "type": "integer"},
+                                                                {"name": "length", "type": "integer"}]}]
+FAKE_TRACKS = {"table": "tracks", "row_count": 3, "foreign_keys": [],
+               "columns": [{"name": "id", "type": "integer", "nullable": False, "samples": [1, 2, 3]},
+                           {"name": "length", "type": "integer", "nullable": False, "samples": [245000]}]}
+RUN_QUERY_SCHEMA = {"type": "function", "function": {
+    "name": "run_query", "description": "Run one read-only SELECT.",
+    "parameters": {"type": "object", "properties": {"dataset": {"type": "string"}, "sql": {"type": "string"}},
+                   "required": ["dataset", "sql"]}}}
+
+
+class FakeMcp(FakeTools):
+    """Stands in for McpTools: a fixed one-table schema, run_query plus the local tools,
+    and whatever extra results the test gives. `factory()` is what the executor calls to
+    open a session; `opened` counts how often it did."""
+
+    def __init__(self, results: dict[str, Any] | None = None, *, unavailable: bool = False):
+        from app.agent.tools import LOCAL_TOOL_SCHEMAS
+        super().__init__({"list_tables": FAKE_TABLES, "describe_table": FAKE_TRACKS,
+                          "run_query": {"columns": ["n"], "rows": [[3]], "row_count": 1, "truncated": False},
+                          **(results or {})})
+        self.schemas = [RUN_QUERY_SCHEMA, *LOCAL_TOOL_SCHEMAS]
+        self.unavailable = unavailable
+        self.opened = 0
+
+    def factory(self):
+        from contextlib import asynccontextmanager
+        from app.agent.tools import ToolsUnavailable
+
+        @asynccontextmanager
+        async def connect():
+            if self.unavailable:
+                raise ToolsUnavailable("the MCP server at http://mcp:9/mcp could not be reached (ConnectError)")
+            self.opened += 1
+            yield self
+        return connect

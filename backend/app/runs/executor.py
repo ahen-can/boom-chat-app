@@ -16,10 +16,12 @@ What a run goes through (the state machine in data-model.md):
   outcome       submit_answer -> `succeeded` with the answer stored. A model error ->
                 `failed`, with the failure catalogue's message (messages.py).
 
-Phase 3 scope: the "thinking" in the middle is ONE model call that must end in
-submit_answer. That is enough to prove retries and the limit with the fake model.
-Phase 4 replaces `_think()` with the real loop (MCP tools, up to MAX_STEPS calls, answer
-validation, the rule check); claiming, the gate, statuses and the trace stay as they are.
+The thinking (`_think`, step 4g): open the run's MCP session, read the dataset's schema,
+build the prompts, then run the agent loop (agent/loop.py) with the real parts: every
+model call through the gate with retries, the MCP session as tools, append_event as the
+trace, verify_playlist as the rule check. If the session can't open or the schema can't
+be read, the run fails as `tools_unavailable` before any model call (D43). Claiming, the
+gate, statuses and the trace are unchanged from Phase 3 (D34).
 
 Every trace event goes through append_event (redacted). Status changes are written
 before the matching event, so the stored status is never behind the trace.
@@ -28,50 +30,44 @@ before the matching event, so the stored status is never behind the trace.
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-from typing import Any
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable
 
 from psycopg import sql
 from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from app.agent.gate import ModelGate
+from app.agent.loop import LoopResult, run_loop
 from app.agent.model import Model, ModelError, ModelReply
+from app.agent.prompts import load_schema, render_schema, system_prompt, user_message
 from app.agent.retry import call_model
+from app.agent.tools import McpTools, ToolsUnavailable
+from app.config import Settings
 from app.messages import failure
 from app.redact import Redactor
 from app.runs.events import append_event
+from app.rules.verify import verify_playlist
 
 log = logging.getLogger(__name__)
 
-# The local tool that ends a run (contracts/answer-schema.md). Phase 4 adds the MCP tools
-# and ask_user_clarification, and the full answer schema.
-SUBMIT_ANSWER = {
-    "type": "function",
-    "function": {
-        "name": "submit_answer",
-        "description": "Submit the final answer. The headline states the result first.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "headline": {"type": "string"},
-                "kind": {"type": "string", "enum": ["recommendation", "comparison", "other"]},
-            },
-            "required": ["headline", "kind"],
-        },
-    },
-}
-
-_UPDATABLE = {"status", "started_at", "finished_at", "answer", "failure", "messages", "model_calls", "tokens"}
+_UPDATABLE = {"status", "started_at", "finished_at", "answer", "rule_check", "failure", "messages", "model_calls",
+              "tokens"}
 
 
 class Executor:
-    def __init__(self, pool: AsyncConnectionPool, model: Model, gate: ModelGate, redact: Redactor):
+    def __init__(self, pool: AsyncConnectionPool, model: Model, gate: ModelGate, redact: Redactor, *,
+                 settings: Settings, tools_factory: Callable[[], Any] | None = None,
+                 check_rule: Callable[..., Awaitable[dict[str, Any]]] = verify_playlist):
         self.pool = pool
         self.model = model
         self.gate = gate
         self.redact = redact
+        self.settings = settings
+        # Opens one MCP session per run (an async context manager). Tests pass FakeMcp's.
+        self.tools_factory = tools_factory or (lambda: McpTools.connect(settings.mcp_url))
+        self.check_rule = check_rule
         self._tasks: set[asyncio.Task] = set()
 
     @property
@@ -107,34 +103,63 @@ class Executor:
             await self._fail(run_id, "internal_error", f"{type(e).__name__}: {e}")
 
     async def _think(self, run: dict[str, Any]) -> None:
-        """Phase 3: one model call that should end in submit_answer. Replaced in Phase 4."""
-        run_id = run["id"]
-        messages = [{"role": "user", "content": run["question"]}]
-        try:
-            reply, attempts = await self._call_model(run_id, messages, [SUBMIT_ANSWER], step=1)
-        except ModelError as e:
-            await self._fail(run_id, e.type, e.detail)
-            return
+        """MCP session -> schema -> prompts -> agent loop -> stored outcome."""
+        run_id, dataset, s = run["id"], run["dataset"], self.settings
 
-        await self._record_usage(run_id, reply, attempts)
-        answer = _submitted_answer(reply)
-        if answer is None:
-            await self._fail(run_id, "no_valid_answer",
-                             f"the model replied without calling submit_answer (finish_reason={reply.finish_reason})")
+        async def call(messages: list, schemas: list, step: int) -> ModelReply:
+            reply, attempts = await self._call_model(run_id, messages, schemas, step=step)
+            await self._record_usage(run_id, reply, attempts)
+            return reply
+
+        async def emit(type_: str, payload: dict[str, Any]) -> None:
+            await self._event(run_id, type_, payload)
+
+        try:
+            async with self.tools_factory() as tools:
+                try:
+                    tables = await load_schema(tools, dataset)
+                except Exception as e:  # a tool error, or an unexpected reply shape
+                    raise ToolsUnavailable(f"the schema of dataset {dataset!r} could not be read ({e})") from None
+                prompt = system_prompt(dataset, render_schema(dataset, tables),
+                                       max_tool_calls=s.max_tool_calls_per_reply)
+                result = await run_loop(
+                    question=user_message(run["question"], run["rule"]), system_prompt=prompt,
+                    dataset=dataset, rule=run["rule"], call_model=call, tools=tools,
+                    tool_schemas=tools.schemas, emit=emit, check_rule=self.check_rule,
+                    max_steps=s.max_steps, resend_reasoning=s.resend_reasoning,
+                    max_tool_calls_per_reply=s.max_tool_calls_per_reply)
+        except ToolsUnavailable as e:
+            await self._fail(run_id, "tools_unavailable", str(e))
             return
-        await self._update(run_id, status="succeeded", answer=Jsonb(self.redact(answer)),
-                           messages=Jsonb(self.redact(messages + [reply.as_message()])), finished_at=_NOW)
-        await self._event(run_id, "status", {"status": "succeeded"})
+        await self._store(run_id, result)
+
+    async def _store(self, run_id: Any, result: LoopResult) -> None:
+        messages = Jsonb(self.redact(result.messages))
+        if result.status in ("succeeded", "succeeded_rule_failed"):
+            rule_check = None
+            if result.rule_check is not None:
+                rule_check = Jsonb(self.redact({**result.rule_check,
+                                                "checked_at": datetime.now(timezone.utc).isoformat()}))
+            await self._update(run_id, status=result.status, answer=Jsonb(self.redact(result.answer)),
+                               rule_check=rule_check, messages=messages, finished_at=_NOW,
+                               event=("status", {"status": result.status}))
+        elif result.status == "needs_clarification":
+            # Paused, not finished: the conversation is kept so the answer can resume it (T043).
+            await self._update(run_id, status="needs_clarification", messages=messages,
+                               event=("status", {"status": "needs_clarification"}))
+        else:
+            await self._update(run_id, messages=messages)
+            type_, detail = result.failure or ("internal_error", "the loop ended without an outcome")
+            await self._fail(run_id, type_, detail)
 
     async def _call_model(self, run_id: Any, messages: list, tools: list, *, step: int) -> tuple[ModelReply, int]:
         async def on_wait():
-            await self._update(run_id, status="waiting_for_model")
-            await self._event(run_id, "waiting_for_model",
-                              {"limit": self.gate.limit, "in_flight": self.gate.in_flight, "waiting": self.gate.waiting + 1})
+            await self._update(run_id, status="waiting_for_model", event=(
+                "waiting_for_model",
+                {"limit": self.gate.limit, "in_flight": self.gate.in_flight, "waiting": self.gate.waiting + 1}))
 
         async def on_acquire():
-            await self._update(run_id, status="running")
-            await self._event(run_id, "status", {"status": "running"})
+            await self._update(run_id, status="running", event=("status", {"status": "running"}))
 
         async def on_retry(attempt: int, wait: float, err: ModelError):
             await self._event(run_id, "model_retry",
@@ -161,14 +186,18 @@ class Executor:
                 "WHERE id = %s AND status = 'queued' RETURNING *", (run_id,))
             return await cur.fetchone()
 
-    async def _update(self, run_id: Any, **fields: Any) -> None:
+    async def _update(self, run_id: Any, *, event: tuple[str, dict[str, Any]] | None = None, **fields: Any) -> None:
+        """Change the run's row. With `event`, the matching trace event is written in the same
+        transaction, so nobody can read the new status while its event is still missing."""
         assert fields.keys() <= _UPDATABLE, fields.keys() - _UPDATABLE
         sets = [sql.SQL("{} = {}").format(sql.Identifier(k), sql.SQL("now()") if v is _NOW else sql.Placeholder(k))
                 for k, v in fields.items()]
         params = {k: v for k, v in fields.items() if v is not _NOW} | {"_id": run_id}
         query = sql.SQL("UPDATE runs SET {} WHERE id = %(_id)s").format(sql.SQL(", ").join(sets))
-        async with self.pool.connection() as conn:
+        async with self.pool.connection() as conn, conn.transaction():
             await conn.execute(query, params)
+            if event:
+                await append_event(conn, run_id, event[0], event[1], redact=self.redact)
 
     async def _event(self, run_id: Any, type_: str, payload: dict[str, Any]) -> None:
         async with self.pool.connection() as conn:
@@ -188,9 +217,9 @@ class Executor:
 
     async def _fail(self, run_id: Any, type_: str, detail: str | None) -> None:
         record = self.redact(failure(type_, detail))
-        await self._update(run_id, status="failed", failure=Jsonb(record), finished_at=_NOW)
-        await self._event(run_id, "error", {"type": record["type"], "message": record["message"],
-                                            "detail": record["detail"]})
+        await self._update(run_id, status="failed", failure=Jsonb(record), finished_at=_NOW,
+                           event=("error", {"type": record["type"], "message": record["message"],
+                                            "detail": record["detail"]}))
 
 
 class _Now:
@@ -198,16 +227,3 @@ class _Now:
 
 
 _NOW = _Now()
-
-
-def _submitted_answer(reply: ModelReply) -> dict[str, Any] | None:
-    if reply.malformed:
-        return None
-    for call in reply.tool_calls:
-        if call.name == "submit_answer":
-            try:
-                args = json.loads(call.arguments or "{}")
-            except json.JSONDecodeError:
-                return None
-            return args if isinstance(args, dict) and args.get("headline") else None
-    return None

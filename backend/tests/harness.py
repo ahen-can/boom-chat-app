@@ -21,19 +21,28 @@ from psycopg.conninfo import make_conninfo
 
 from app.config import load_settings
 from app.main import create_app
+from fakes import FakeMcp
 
 TERMINAL = {"succeeded", "succeeded_rule_failed", "failed"}
 
 
 @asynccontextmanager
-async def running_app(model, *, schema: str, max_model_calls: int = 2):
-    """Start the app with `model` and a model-call limit. Yields (client, app)."""
+async def running_app(model, *, schema: str, max_model_calls: int = 2, tools=None, check_rule=None,
+                      **settings_overrides):
+    """Start the app with `model` and a model-call limit. Yields (client, app).
+
+    `tools` is a FakeMcp (a fresh one with a small fixed schema if not given), so runs don't
+    need the MCP container; pass "real" to use the production MCP client instead. `check_rule` replaces verify_playlist when given."""
     settings = replace(
         load_settings(),
         app_dsn=make_conninfo(os.environ["APP_DSN"], options=f"-c search_path={schema}"),
         max_model_calls=max_model_calls,
+        **settings_overrides,
     )
-    app = create_app(settings, model=model)
+    extra = {"check_rule": check_rule} if check_rule else {}
+    if tools != "real":  # "real": the production MCP client, against the mcp container
+        extra["tools_factory"] = (tools if tools is not None else FakeMcp()).factory()
+    app = create_app(settings, model=model, **extra)
     async with app.router.lifespan_context(app):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

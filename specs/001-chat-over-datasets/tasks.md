@@ -115,7 +115,7 @@ description: "Task list for 001-chat-over-datasets"
   - plain-writing style rules
   - end with `submit_answer`
   - the dataset schema summary, ambiguous fields and stored clarifications
-- [ ] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Since step 4e: a cap of 8 tool calls per reply (D42, provisional) and `tool_error_unrecovered` (D43). Still to do: plug it into the executor's `_think()`, once the MCP client (T030) and the system prompt (T031) exist, since both are its inputs)
+- [x] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Since step 4e: a cap of 8 tool calls per reply (D42, provisional) and `tool_error_unrecovered` (D43). Done 2026-12-19 (step 4g): the executor's `_think()` opens the run's MCP session, reads the schema, builds the prompts and runs the loop; a session or schema that can't be read fails the run as `tools_unavailable` before any model call. 11 tests in `test_executor.py`, one on the production path with the real MCP server and rule check; seven deliberate breaks each caught; the graded idempotency and concurrency tests pass 30 runs out of 30. A status change and its trace event are now written in one transaction (D45))
 - [ ] T033 [US1] `backend/app/api/events.py`: SSE endpoint per contract (replay from the database, poll every 250 ms, `end` event)
 - [ ] T034 [US1] `backend/app/static/` (index.html, app.js, styles.css):
   - dataset picker and question box (Run disabled while pending; one key per click; retry with the same key on network error)
@@ -146,7 +146,7 @@ description: "Task list for 001-chat-over-datasets"
   - the next run's prompt includes it
   - a CLI-origin run ends with exit code 3 and the message
 - [ ] T042 [US4] Discovery profile and ambiguity flags in `backend/app/datasets/profile.py` (fingerprint, flag rules from research R8); `GET /api/datasets`, `POST /api/datasets/{name}/refresh`
-- [ ] T043 [US4] Clarification endpoint and resume logic (restore `messages`, append the tool result, re-enqueue); client prompt UI with options
+- [ ] T043 [US4] Clarification endpoint and resume logic (restore `messages`, append the tool result, re-enqueue); client prompt UI with options. Also: once a stored clarification gives a column's unit, the rule check must use it in place of the model's `duration_unit` (today `verify.py` takes the unit from the model's `field_mapping`, a value rather than a name; found 2026-12-19)
 
 ## Phase 7: User Story 6, trustworthy history across restarts (P2)
 
