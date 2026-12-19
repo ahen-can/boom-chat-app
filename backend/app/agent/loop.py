@@ -8,7 +8,8 @@
         each tool call, in order:
             MCP tool               run it; the result (or its error) goes back as a `tool` message
             submit_answer          validate; valid -> rule check -> finished
-            ask_user_clarification stop: needs_clarification (answering it comes in a later phase)
+            ask_user_clarification stop: needs_clarification; the user's answer resumes the
+                                   saved conversation later (`resume`, T043)
     no answer after max_steps -> failed: step_limit, or tool_error_unrecovered when every
                                  tool call in the last 3 steps failed (D43)
 
@@ -126,9 +127,19 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
                    tool_schemas: list[dict[str, Any]], emit: Emit,
                    check_rule: Callable[..., Awaitable[dict[str, Any]]],
                    max_steps: int = 12, resend_reasoning: bool = True,
-                   max_tool_calls_per_reply: int = 8) -> LoopResult:
-    messages: list[dict[str, Any]] = [{"role": "system", "content": system_prompt},
-                                      {"role": "user", "content": question}]
+                   max_tool_calls_per_reply: int = 8,
+                   resume: tuple[list[dict[str, Any]], int] | None = None) -> LoopResult:
+    """`resume` = (the saved conversation, the last step it reached): a run paused for a
+    clarification continues there, with the user's answer already added as the tool reply.
+    The step cap counts the whole run (it bounds the cost, D41). The correction allowance
+    starts fresh: the answer is a new turn, and a longer run shouldn't fail for two broken
+    replies far apart (Phase 6 decision 1a, D54)."""
+    if resume:
+        messages, done_steps = resume
+        messages = list(messages)
+    else:
+        messages, done_steps = [{"role": "system", "content": system_prompt},
+                                {"role": "user", "content": question}], 0
     mcp_tools = {s["function"]["name"] for s in tool_schemas} - LOCAL_TOOLS
     corrected: set[str] = set()  # broken-reply kinds that already got their one correction
     all_failed: list[bool] = []  # per step: did it make tool calls, all of which failed?
@@ -144,7 +155,7 @@ async def run_loop(*, question: str, system_prompt: str, dataset: str, rule: dic
         corrected.add(kind)
         return not again
 
-    for step in range(1, max_steps + 1):
+    for step in range(done_steps + 1, max_steps + 1):
         try:
             reply = await call_model(_for_model(messages, resend_reasoning), tool_schemas, step)
         except ModelError as e:

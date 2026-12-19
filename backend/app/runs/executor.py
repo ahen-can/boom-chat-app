@@ -23,6 +23,13 @@ trace, verify_playlist as the rule check. If the session can't open or the schem
 be read, the run fails as `tools_unavailable` before any model call (D43). Claiming, the
 gate, statuses and the trace are unchanged from Phase 3 (D34).
 
+Clarification (Phase 6, D54): the schema gives the ambiguity flags (datasets/profile.py),
+saved in dataset_profiles for GET /api/datasets. The prompt lists them with the user's
+stored answers. A run paused in `needs_clarification` holds no model slot; the answer
+(api/clarifications.py) adds the tool reply, sets it back to `queued` and starts it here
+again, and `_think` resumes the saved conversation. A stored unit for the duration column
+replaces the model's `duration_unit` in the rule check.
+
 Every trace event goes through append_event (redacted). Status changes are written
 before the matching event, so the stored status is never behind the trace.
 """
@@ -45,6 +52,7 @@ from app.agent.prompts import load_schema, render_schema, system_prompt, user_me
 from app.agent.retry import call_model
 from app.agent.tools import McpTools, ToolsUnavailable
 from app.config import Settings
+from app.datasets.profile import ambiguous_fields, fingerprint, unit_from_meaning
 from app.messages import failure
 from app.redact import Redactor
 from app.runs.events import append_event
@@ -120,14 +128,29 @@ class Executor:
                     tables = await load_schema(tools, dataset)
                 except Exception as e:  # a tool error, or an unexpected reply shape
                     raise ToolsUnavailable(f"the schema of dataset {dataset!r} could not be read ({e})") from None
+                flags = ambiguous_fields(tables)
+                answers = await self._profile(dataset, tables, flags)
                 prompt = system_prompt(dataset, render_schema(dataset, tables),
-                                       max_tool_calls=s.max_tool_calls_per_reply)
+                                       max_tool_calls=s.max_tool_calls_per_reply,
+                                       ambiguous=[f"{f['field']}: {f['reason']}" for f in flags],
+                                       clarifications=sorted(answers.items()))
+                resume = None
+                if run["messages"]:  # paused for a clarification, now answered
+                    resume = (run["messages"], await self._last_step(run_id))
+
+                async def check_rule(**kwargs: Any) -> dict[str, Any]:
+                    mapping = dict(kwargs.get("field_mapping") or {})
+                    told = answers.get(f"{mapping.get('tracks_table')}.{mapping.get('duration')}")
+                    if told and (unit := unit_from_meaning(told)):
+                        mapping["duration_unit"] = unit  # the user said so; the model's guess loses
+                    return await self.check_rule(**{**kwargs, "field_mapping": mapping})
+
                 result = await run_loop(
                     question=user_message(run["question"], run["rule"]), system_prompt=prompt,
                     dataset=dataset, rule=run["rule"], call_model=call, tools=tools,
-                    tool_schemas=tools.schemas, emit=emit, check_rule=self.check_rule,
+                    tool_schemas=tools.schemas, emit=emit, check_rule=check_rule,
                     max_steps=s.max_steps, resend_reasoning=s.resend_reasoning,
-                    max_tool_calls_per_reply=s.max_tool_calls_per_reply)
+                    max_tool_calls_per_reply=s.max_tool_calls_per_reply, resume=resume)
         except ToolsUnavailable as e:
             await self._fail(run_id, "tools_unavailable", str(e))
             return
@@ -179,10 +202,31 @@ class Executor:
 
     # ------------------------------------------------------------------ database helpers
 
+    async def _profile(self, dataset: str, tables: list, flags: list) -> dict[str, str]:
+        """Save the flags for GET /api/datasets (rewritten only when the structure changed),
+        and return the user's stored answers for this dataset: {field: meaning}."""
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "INSERT INTO dataset_profiles (dataset, fingerprint, profile) VALUES (%s, %s, %s) "
+                "ON CONFLICT (dataset) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, "
+                "profile = EXCLUDED.profile, built_at = now() "
+                "WHERE dataset_profiles.fingerprint <> EXCLUDED.fingerprint",
+                (dataset, fingerprint(tables), Jsonb({"ambiguous_fields": flags})))
+            rows = await (await conn.execute(
+                "SELECT field, meaning FROM clarifications WHERE dataset = %s", (dataset,))).fetchall()
+        return {r["field"]: r["meaning"] for r in rows}
+
+    async def _last_step(self, run_id: Any) -> int:
+        async with self.pool.connection() as conn:
+            row = await (await conn.execute(
+                "SELECT coalesce(max((payload->>'step')::int), 0) AS step FROM run_events "
+                "WHERE run_id = %s AND payload ? 'step'", (run_id,))).fetchone()
+        return row["step"]
+
     async def _claim(self, run_id: Any) -> dict[str, Any] | None:
         async with self.pool.connection() as conn:
             cur = await conn.execute(
-                "UPDATE runs SET status = 'running', started_at = now() "
+                "UPDATE runs SET status = 'running', started_at = coalesce(started_at, now()) "
                 "WHERE id = %s AND status = 'queued' RETURNING *", (run_id,))
             return await cur.fetchone()
 

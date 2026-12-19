@@ -87,7 +87,9 @@ All in `.env` (see `.env.example`); the defaults are below.
 
 Built: asking and live tracing in the page, the agent loop over read-only tools, the rule check, safe retries and the model-call limit, saving questions, the run history, the `run-question` command-line client and the demo batch, all with tests. Real-model runs of the playlist question have all passed the rule check (three so far), and the save, batch and command-line demo has been rehearsed with the real model.
 
-Next: asking you when a column's meaning is unclear (for example whether `tracks.length` is seconds or milliseconds); recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Asking you when a column's meaning is unclear is built too: the app flags columns such as `tracks.length` (a number with no unit) and `plays.played_at`/`logged_at` (two timestamps), the model can pause the run to ask, you answer on the page, the same run continues, and the answer is remembered for the dataset.
+
+Next: recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 
 ## Where the docs are
 

@@ -86,6 +86,11 @@ export function applyEvent(trace, { id, type, data }) {
       break;
     case "clarification_requested":
       t.clarification = d;
+      t.rows.push({ kind: "ask", text: `The model asks about ${d.field}: ${d.question}` });
+      break;
+    case "clarification_answered":
+      t.clarification = null;
+      t.rows.push({ kind: "answered", text: `You answered: ${d.field} means ${d.meaning}. The run continues.` });
       break;
     default:  // other types add nothing to the trace
       break;
@@ -95,7 +100,7 @@ export function applyEvent(trace, { id, type, data }) {
 
 /** What the answer panel shows, in order: the headline first (brief: "Lead with the
  *  answer"), then the selections or the table, then notes, then the rule check. */
-export function answerView(run, clarification = null) {
+export function answerView(run, clarification = null, stored = []) {
   const v = { order: [] };
   if (run.status === "failed") {
     const f = run.failure || {};
@@ -104,7 +109,11 @@ export function answerView(run, clarification = null) {
     return v;
   }
   if (run.status === "needs_clarification") {
-    v.clarification = clarification || { question: "The model asked a question about the data." };
+    const q = clarification || { question: "The model asked a question about the data." };
+    // An answer already stored for this field (another run asked first) is filled in: one click (D54).
+    const known = (stored || []).find((c) => c.field === q.field);
+    v.clarification = { field: q.field ?? null, question: q.question, options: Array.isArray(q.options) ? q.options : [],
+                        why: q.why ?? null, prefill: known ? known.meaning : "" };
     v.order.push("clarification");
     return v;
   }

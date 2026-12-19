@@ -213,6 +213,28 @@ test("a rule check that couldn't fetch its data shows no evidence, only the viol
   assert.deepEqual(v.selections.map((s) => s.length), [null, null, null]);
 });
 
+// ------------------------------------------------------------ clarification (T043)
+
+test("the question and the answer both show in the trace, and answering clears the question", () => {
+  let t = newTrace();
+  t = applyEvent(t, ev(1, "clarification_requested", { field: "tracks.length", question: "Seconds or ms?" }));
+  assert.deepEqual(t.rows.at(-1), { kind: "ask", text: "The model asks about tracks.length: Seconds or ms?" });
+  t = applyEvent(t, ev(2, "clarification_answered", { field: "tracks.length", meaning: "milliseconds" }));
+  assert.deepEqual(t.rows.at(-1), { kind: "answered", text: "You answered: tracks.length means milliseconds. The run continues." });
+  assert.equal(t.clarification, null);
+});
+
+test("a waiting run offers the model's options and fills in an answer already stored", () => {
+  const asked = { field: "tracks.length", question: "Seconds or milliseconds?", options: ["seconds", "milliseconds"] };
+  const stored = [{ field: "tracks.length", meaning: "milliseconds" }, { field: "plays.played_at", meaning: "play time" }];
+  const v = answerView({ status: "needs_clarification", answer: null }, asked, stored);
+  assert.deepEqual(v.clarification, { field: "tracks.length", question: "Seconds or milliseconds?",
+                                      options: ["seconds", "milliseconds"], why: null, prefill: "milliseconds" });
+  const fresh = answerView({ status: "needs_clarification", answer: null }, { field: "plays.logged_at", question: "Which?" }, stored);
+  assert.equal(fresh.clarification.prefill, "");
+  assert.deepEqual(fresh.clarification.options, []);
+});
+
 // ------------------------------------------------------------ history (T039)
 
 const BASE_RUN = { id: "4b98305e-1111-2222-3333-444455556666", created_at: "2026-12-19T16:43:50.178+00:00",

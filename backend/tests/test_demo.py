@@ -24,7 +24,7 @@ _spec.loader.exec_module(scripted)
 
 async def test_the_demo_runs_end_as_it_says(fresh_schema):
     s = await scripted.build_scripts()
-    model = FakeModel(s["playlist"] + s["broken"] + s["comparison"])
+    model = FakeModel(s["playlist"] + s["broken"] + s["comparison"] + s["clarify"])
     async with running_app(model, schema=fresh_schema, tools="real") as (client, _):
         made = await scripted.make_runs(client, model, live=False)
         runs = {name: (await client.get(f"/api/runs/{run_id}")).json() for name, run_id in made}
@@ -33,6 +33,7 @@ async def test_the_demo_runs_end_as_it_says(fresh_schema):
     failed = runs["rule check fails"]
     assert failed["status"] == "succeeded_rule_failed"
     assert any("artist" in v for v in failed["rule_check"]["violations"]), failed["rule_check"]["violations"]
+    assert runs["asks the user"]["status"] == "needs_clarification"
     table = runs["comparison"]["answer"]["table"]
     # Every play, read live: the demo batch adds 40 (6,005 -> 6,045).
     async with await psycopg.AsyncConnection.connect(os.environ["READER_DSN_TEMPLATE"].format(db="ds_music")) as conn:

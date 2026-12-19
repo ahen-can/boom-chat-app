@@ -141,7 +141,7 @@ async def check_fails(**kwargs):
                                    "Arcade Club - Half Hours", "4 min 5 s"]),
     ([PLAYLIST], check_fails, 2, ["rule check: FAILED", "total 31:10 is outside 28-30 min"]),
     ([tool_reply("ask_user_clarification", {"field": "tracks.length", "question": "Seconds or milliseconds?"})],
-     None, 3, ["Seconds or milliseconds?"]),
+     None, 3, ["Open the app and answer: Seconds or milliseconds?", "http://test/#run="]),
     ([], None, 1, ["step"]),  # the default reply below loops until the step cap
 ])
 async def test_exit_codes_follow_the_contract(fresh_schema, script, check, expected, words):

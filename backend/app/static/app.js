@@ -6,7 +6,7 @@ import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten
 
 const $ = (id) => document.getElementById(id);
 const EVENT_TYPES = ["status", "model_note", "tool_call_started", "tool_call_finished", "waiting_for_model",
-  "model_retry", "error", "rule_check", "clarification_requested", "model_call_started", "model_call_finished", "end"];
+  "model_retry", "error", "rule_check", "clarification_requested", "clarification_answered", "model_call_started", "model_call_finished", "end"];
 
 /** Build an element. Children that are strings become text nodes. */
 function el(tag, attrs = {}, ...children) {
@@ -181,10 +181,15 @@ async function showRun(runId, finished = false) {
   const t = run.tokens || {};
   $("run-meta").textContent = `Status: ${run.status} · ${run.model_calls} model call${run.model_calls === 1 ? "" : "s"}` +
     (t.prompt !== undefined ? ` · ${t.prompt} prompt + ${t.completion} completion tokens (${t.cached ?? 0} cached)` : "");
-  drawAnswer(answerView(run, trace.clarification));
+  let stored = [];
+  if (run.status === "needs_clarification") {
+    const datasets = await (await fetch("/api/datasets")).json().catch(() => []);
+    stored = (datasets.find((d) => d.name === run.dataset) || {}).clarifications || [];
+  }
+  drawAnswer(answerView(run, trace.clarification, stored), runId);
 }
 
-function drawAnswer(v) {
+function drawAnswer(v, runId) {
   const parts = v.order.map((part) => {
     switch (part) {
       case "headline": return el("p", { class: "headline" }, v.headline);
@@ -201,13 +206,53 @@ function drawAnswer(v) {
         v.rule.evidence ? drawEvidence(v.rule.evidence) : null);
       case "failure": return el("div", {}, el("p", { class: "bad" }, v.failure.message),
         v.failure.detail ? el("p", { class: "meta" }, `Detail: ${v.failure.detail}`) : null);
-      case "clarification": return el("div", {}, el("p", { class: "headline" }, v.clarification.question),
-        v.clarification.options ? el("p", { class: "meta" }, `Options: ${v.clarification.options.join(", ")}`) : null,
-        el("p", { class: "meta" }, "Answering from the page comes in a later step."));
+      case "clarification": return drawClarification(v.clarification, runId);
       default: return null;
     }
   });
   $("answer").replaceChildren(...parts.filter(Boolean));
+}
+
+/** The model's question about a column, with its options as buttons and a free-text box.
+ *  The answer is stored for the dataset and the same run continues (T043). */
+function drawClarification(c, runId) {
+  const input = el("input", { type: "text", maxlength: "500", "aria-label": `What ${c.field || "the field"} means` });
+  input.value = c.prefill;
+  const error = el("p", { class: "bad", role: "alert" });
+  error.hidden = true;
+  async function send(meaning) {
+    if (!meaning.trim()) { input.focus(); return; }
+    for (const b of form.querySelectorAll("button")) b.disabled = true;
+    try {
+      const res = await fetch(`/api/runs/${runId}/clarifications`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ field: c.field, meaning: meaning.trim() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.message || `Could not send the answer (HTTP ${res.status}).`);
+      follow(runId);  // replays the trace so far, then continues live
+    } catch (e) {
+      error.textContent = e.message;
+      error.hidden = false;
+      for (const b of form.querySelectorAll("button")) b.disabled = false;
+    }
+  }
+  const options = c.options.map((o) => {
+    const b = el("button", { type: "button", class: "secondary" }, o);
+    b.addEventListener("click", () => send(o));
+    return b;
+  });
+  const form = el("form", { class: "clarify" },
+    el("p", { class: "meta" }, "The model needs an answer before it continues:"),
+    el("p", { class: "headline" }, c.question),
+    c.field ? el("p", { class: "meta" }, `About the column ${c.field}.` + (c.why ? ` ${c.why}` : "")) : null,
+    options.length ? el("div", { class: "buttons" }, options) : null,
+    el("label", {}, "Or in your own words", input),
+    el("div", { class: "buttons" }, el("button", { type: "submit" }, "Answer and continue")),
+    el("p", { class: "meta" }, "Your answer is remembered for this dataset, so later runs won't ask again."),
+    error);
+  form.addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+  return form;
 }
 
 /** What the check measured, so a reader can verify it rather than trust it. */

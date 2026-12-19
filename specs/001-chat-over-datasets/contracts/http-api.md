@@ -29,9 +29,10 @@ The full run: answer, rule_check, failure, and every event.
 - `end` carries `data: {"status": ...}` and no `id`. A `: ping` comment is sent after 15 s without a message. Built in step 4h (D47).
 
 ### `POST /api/runs/{id}/clarifications`
-Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
-- Stores the answer for the dataset and resumes the run.
-- **409** if the run isn't in `needs_clarification`.
+Body: `{ "field": "tracks.length", "meaning": "milliseconds" }` (`field` defaults to the one the model asked about). Built in T043 (D54).
+- Stores the answer for the dataset (newest wins), adds a `tool` reply for every tool call of the paused reply, sets the run back to `queued` with `clarification_answered` and `status` events, and resumes the same run. **202** `{id, status: "queued"}`.
+- **409** `not_waiting_for_clarification` if the run isn't in `needs_clarification` (so two answers at once resume it once: the run's row is locked).
+- **422** if `meaning` is empty, or `field` isn't the one asked about (`wrong_field`). **404** `run_not_found`.
 
 ## Saved questions
 - `POST /api/questions` `{text, dataset, rule|null}` → **201** `{question}` (built in T037, D53). No Idempotency-Key: the brief's retry guarantee is about runs, and the page disables Save while saving.
@@ -41,8 +42,8 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
 - `GET /api/questions` → `{questions: [...]}`, each with its latest run summary `latest_run: {id, status, created_at, headline} | null`. Built in step 4i (D48).
 
 ## Datasets
-- `GET /api/datasets` → `[{name, title, status, profile_summary, ambiguous_fields, clarifications}]`. Built in step 4i with `name`, `title`, `status`; the other fields come with T042, T043 and T048.
-- `POST /api/datasets/{name}/refresh` → rebuilds the profile (used by `attach-dataset`)
+- `GET /api/datasets` → `[{name, title, status, ambiguous_fields: [{field, reason}], clarifications: [{field, meaning, answered_at}]}]`. `ambiguous_fields` come from the schema the latest run read (empty until a run has read it; D54). `profile_summary` comes with T048.
+- `POST /api/datasets/{name}/refresh` → rebuilds the profile (used by `attach-dataset`). Moved to T048: until a dataset can be attached, the first run builds the profile.
 
 ## Status
 Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run, max_tool_calls_per_reply, max_tokens_per_reply, resend_reasoning}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.

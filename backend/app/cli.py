@@ -88,6 +88,8 @@ def format_event(type_: str, d: dict[str, Any]) -> list[str]:
         return [f"  failed: {d.get('message')}" + (f" ({d['detail']})" if d.get("detail") else "")]
     if type_ == "clarification_requested":
         return [f"  the model asks about {d.get('field')}: {d.get('question')}"]
+    if type_ == "clarification_answered":
+        return [f"  answered: {d.get('field')} means {d.get('meaning')}; continuing"]
     return []  # model_call_started, model_call_finished, rule_check (printed with the answer)
 
 
@@ -96,7 +98,8 @@ def _min_sec(seconds: float) -> str:
     return f"{s // 60} min {s % 60} s"
 
 
-def format_answer(run: dict[str, Any], clarification: dict[str, Any] | None = None) -> list[str]:
+def format_answer(run: dict[str, Any], clarification: dict[str, Any] | None = None,
+                  page_url: str = "http://localhost:8000") -> list[str]:
     """The result block: headline first, then selections or table, notes, rule check."""
     status = run.get("status")
     if status == "failed":
@@ -104,10 +107,13 @@ def format_answer(run: dict[str, Any], clarification: dict[str, Any] | None = No
         return [f"FAILED: {f.get('message', 'the run failed')}"] + ([f"  detail: {f['detail']}"] if f.get("detail") else [])
     if status == "needs_clarification":
         q = clarification or {}
-        lines = [f"The model needs an answer first: {q.get('question', 'see the trace')}"]
+        lines = [f"Open the app and answer: {q.get('question', 'the model asked a question about the data')}"]
+        if q.get("field"):
+            lines.append(f"  about: {q['field']}")
         if q.get("options"):
             lines.append(f"  options: {', '.join(q['options'])}")
-        return lines + ["  (Answering from the CLI or the page comes in a later phase.)"]
+        return lines + [f"  answer it here: {page_url}/#run={run['id']}",
+                        "  The answer is stored for the dataset, and the run continues from where it stopped."]
     a = run.get("answer") or {}
     if not a:
         return [f"status: {status}"]
@@ -248,10 +254,15 @@ async def run_question(question_id: int, *, client: httpx.AsyncClient, out: Text
     except Unreachable:
         print(f"Lost the backend while following. The run carries on there: show-run {run['id']}", file=out)
         return 1
-    for line in format_answer(run, clarification):
+    for line in format_answer(run, clarification, page_url=_page_url(client)):
         print(line, file=out)
     print(format_footer(run), file=out)
     return EXIT.get(run["status"], 1)
+
+
+def _page_url(client: httpx.AsyncClient) -> str:
+    # The page is served by the same backend; inside Compose it's also on the host's port 8000.
+    return os.environ.get("PAGE_URL", str(client.base_url).rstrip("/"))
 
 
 def _json(r: httpx.Response) -> dict[str, Any]:
@@ -296,7 +307,7 @@ async def show_run(run_id: str, *, client: httpx.AsyncClient, out: TextIO = sys.
             clarification = e["payload"]
         for line in format_event(e["type"], e["payload"]):
             print(line, file=out)
-    for line in format_answer(run, clarification):
+    for line in format_answer(run, clarification, page_url=_page_url(client)):
         print(line, file=out)
     print(format_footer(run), file=out)
     return 0

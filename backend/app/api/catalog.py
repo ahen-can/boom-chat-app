@@ -58,9 +58,18 @@ def rule_problem(rule: dict[str, Any]) -> str | None:
 
 @router.get("/datasets")
 async def list_datasets(request: Request) -> list[dict[str, Any]]:
+    """Each dataset with its ambiguity flags (from the last run's schema, D54) and the
+    user's stored answers. Flags are empty until a run has read the dataset's schema."""
     async with request.app.state.ctx.pool.connection() as conn:
-        rows = await (await conn.execute("SELECT name, title, status FROM datasets ORDER BY name")).fetchall()
-    return rows
+        rows = await (await conn.execute("""
+            SELECT d.name, d.title, d.status,
+                   coalesce(p.profile->'ambiguous_fields', '[]'::jsonb) AS ambiguous_fields,
+                   coalesce((SELECT jsonb_agg(jsonb_build_object('field', c.field, 'meaning', c.meaning,
+                                                                 'answered_at', c.answered_at) ORDER BY c.field)
+                               FROM clarifications c WHERE c.dataset = d.name), '[]'::jsonb) AS clarifications
+              FROM datasets d LEFT JOIN dataset_profiles p ON p.dataset = d.name
+             ORDER BY d.name""")).fetchall()
+    return jsonable_encoder(rows)
 
 
 def _error(status: int, error: str, message: str) -> JSONResponse:

@@ -9,7 +9,7 @@
    ```
    Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`; the flags arrive in Phase 6). Saved question #1 is the commute-playlist question; #2 asks for the most-played artists of the last 2 days.
 2. **Ask in the client:** run saved question #1.
-   - Expected: a clarification about `tracks.length` → answer "milliseconds". (Phase 6. Until then the model reads the unit from the sample values and states it in its notes, as in the T035 runs.)
+   - Expected: on a dataset with no stored answers, the model may ask about `tracks.length` (flagged as a quantity with no unit); answer "milliseconds" on the page and the same run continues. Whether it asks is the model's choice: in the T035 runs, before the flags were in the prompt, it read the unit from the sample values instead.
    - The live trace shows tool calls.
    - The answer leads with the playlist, each pick has a reason, and the rule check passes (28–30 min, last 30 days, unique artists).
 3. **CLI with the client closed:** first run saved question #2 ("my most-played artists in the last 2 days") in the client, then:

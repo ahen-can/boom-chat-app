@@ -4,7 +4,7 @@ Installed in the backend image. Invoked from the host as `docker compose exec ba
 
 | Command | Behaviour | Exit code |
 |---|---|---|
-| `run-question <id> [--no-follow]` | Generates one Idempotency-Key, sends `POST /api/questions/{id}/runs`, and retries with the **same key** (waits of 0.5, 1, 2 and 4 s: 5 tries in all, D53) on connection errors and 5xx answers. Then follows the SSE trace, printing one line per event, resuming with `Last-Event-ID` after a drop. Ends by printing the answer headline, the table or selections, the rule check and the run ID | 0 succeeded · 2 rule failed · 3 needs clarification · 1 failed |
+| `run-question <id> [--no-follow]` | Generates one Idempotency-Key, sends `POST /api/questions/{id}/runs`, and retries with the **same key** (waits of 0.5, 1, 2 and 4 s: 5 tries in all, D53) on connection errors and 5xx answers. Then follows the SSE trace, printing one line per event, resuming with `Last-Event-ID` after a drop. Ends by printing the answer headline, the table or selections, the rule check and the run ID | 0 succeeded · 2 rule failed · 3 needs clarification (prints "Open the app and answer: <question>" and the run's page link) · 1 failed |
 | `list-runs [--limit N] [--question ID]` | Table of runs: time (UTC), origin, status, headline or failure | 0 |
 | `show-run <run-id>` | Full answer, rule check, failure and trace | 0 / 1 if not found |
 | `list-questions` | Saved questions with IDs and last run status | 0 |

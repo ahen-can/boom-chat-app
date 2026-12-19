@@ -19,7 +19,9 @@ async def test_datasets_lists_the_attached_datasets(fresh_schema):
     async with running_app(FakeModel([answer_reply()]), schema=fresh_schema) as (client, _):
         r = await client.get("/api/datasets")
     assert r.status_code == 200
-    assert r.json() == [{"name": "music", "title": "Listening history (bundled)", "status": "ready"}]
+    # No flags before a run has read the schema, and no answers yet (test_clarification.py covers both).
+    assert r.json() == [{"name": "music", "title": "Listening history (bundled)", "status": "ready",
+                         "ambiguous_fields": [], "clarifications": []}]
 
 
 async def test_questions_lists_the_saved_questions_with_their_rule(fresh_schema):

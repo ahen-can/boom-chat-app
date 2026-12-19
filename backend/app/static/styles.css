@@ -43,3 +43,6 @@ button.secondary { background: transparent; color: inherit; border: 1px solid cu
 .history li.state-ok { border-color: #1a7f5a; }
 .history li.state-error { border-color: #b42318; }
 .history .result { display: block; color: #444; overflow-wrap: anywhere; }
+.clarify { border: 1px solid #e0b400; background: #fffbea; border-radius: 8px; padding: .75rem 1rem; }
+.clarify input { width: 100%; box-sizing: border-box; font: inherit; padding: .35rem; }
+.trace li.ask, .trace li.answered { font-style: italic; border-left: 3px solid #e0b400; padding-left: .6rem; }
