@@ -8,6 +8,7 @@ import importlib.util
 import os
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from fakes import FakeModel
@@ -33,4 +34,7 @@ async def test_the_demo_runs_end_as_it_says(fresh_schema):
     assert failed["status"] == "succeeded_rule_failed"
     assert any("artist" in v for v in failed["rule_check"]["violations"]), failed["rule_check"]["violations"]
     table = runs["comparison"]["answer"]["table"]
-    assert runs["comparison"]["status"] == "succeeded" and sum(r[1] for r in table["rows"]) == 6005  # every play
+    # Every play, read live: the demo batch adds 40 (6,005 -> 6,045).
+    async with await psycopg.AsyncConnection.connect(os.environ["READER_DSN_TEMPLATE"].format(db="ds_music")) as conn:
+        plays = (await (await conn.execute("SELECT count(*) FROM plays")).fetchone())[0]
+    assert runs["comparison"]["status"] == "succeeded" and sum(r[1] for r in table["rows"]) == plays

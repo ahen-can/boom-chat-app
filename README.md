@@ -85,7 +85,7 @@ All in `.env` (see `.env.example`); the defaults are below.
 
 ## What's built, and what's next
 
-Built: asking and live tracing in the page, the agent loop over read-only tools, the rule check, safe retries and the model-call limit, saving questions, the run history, the `run-question` command-line client and the demo batch, all with tests. Two real-model runs of the playlist question both passed the rule check.
+Built: asking and live tracing in the page, the agent loop over read-only tools, the rule check, safe retries and the model-call limit, saving questions, the run history, the `run-question` command-line client and the demo batch, all with tests. Real-model runs of the playlist question have all passed the rule check (three so far), and the save, batch and command-line demo has been rehearsed with the real model.
 
 Next: asking you when a column's meaning is unclear (for example whether `tracks.length` is seconds or milliseconds); recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 

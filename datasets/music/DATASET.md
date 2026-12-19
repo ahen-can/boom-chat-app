@@ -69,7 +69,7 @@ These are the persona's figures for the last 30 days, at load time:
 
 **Expected difference:**
 - The set of artists the persona played in the last 30 days grows from **139 to 140**, and the only addition is **Wild Tides**. No artist is removed, and no other artist is added.
-- Wild Tides also becomes the persona's most-played artist of the last 2 days (15 plays; the next artist has 6).
+- Wild Tides also becomes the persona's most-played artist of the last 2 days, with 15 plays, for 2 days after the batch is applied (its play times are relative to then). The runner-up depends on when `music.sql` was loaded, since its play times are relative to that moment: 6 plays on a fresh load, 3 on 2026-12-19 in a database loaded two days earlier.
 - So a re-run of the saved question can now include Wild Tides, and plausibly will. Before the batch, it could not.
 
 How the batch is generated: in the same run of `generate.py`, from its own seed (`BATCH_SEED`), so changing the batch never changes `music.sql`. Its non-new plays are drawn only from artists already in the persona's window, which is why the artist count changes by exactly one.

@@ -50,3 +50,18 @@ What the runs show:
 - **Step cap (D41, 12).** Run 2 used 10 of 12. A run with one more mistake would have hit the cap. Worth keeping an eye on.
 - **Tool calls per reply (D42, 8).** At most 2 were used. The cap never came close.
 - **`max_tokens` 4,096 per reply** is set in `backend/app/agent/model.py` with no recorded reason. Run 2 hit it once, entirely in reasoning. Recorded as D49 for a decision.
+
+## Phase 5 checkpoint, 2026-12-19
+
+The brief's demo, rehearsed with the real model: saved question 2 run from the page (by clicking Run), the demo batch applied, then questions 2 and 1 run from the command line with no page open.
+
+| Run | From | Question | Calls | Time | Cached input | Cost | Result |
+|---|---|---|---|---|---|---|---|
+| 6e4bda1d | page | 2, before the batch | 3 | 8 s | 79% | ₹0.09 | 42 plays; four artists tied at 3 |
+| e48d24c1 | CLI | 2, after the batch | 4 | 11 s | 67% | ₹0.14 | 82 plays; Wild Tides 15, then five at 3 |
+| 30da85d9 | CLI | 1, after the batch | 7 | 21 s | 81% | ₹0.40 | 8 songs, 29 min 24 s, rule check passed |
+
+The difference is the one the batch guarantees: Wild Tides leads question 2 with 15 plays, and Asha's plays in the window grew by exactly the batch's 40. The playlist did not include Wild Tides: the model picked each artist's most-played track of the month, and Wild Tides' tracks had 2 or 3 plays each. That is why the demo leans on question 2 (D53).
+
+Seen in the traces: the model sometimes sends two tool calls in one reply (shown as two calls under the same step), and it resolved the listener by handle and the 2-day window with `now()` on its own.
+

@@ -240,7 +240,7 @@ async def run_question(question_id: int, *, client: httpx.AsyncClient, out: Text
     run = r.json()
     print(f"run {run['id']}  question {question_id}: {run['question']}", file=out, flush=True)
     if not follow:
-        print(f"Started ({run['status']}). Follow it with: show-run {run['id']}", file=out)
+        print(f"Started ({run['status']}). See it later with: show-run {run['id']}", file=out)
         return 0
     try:
         clarification = await follow_trace(run["id"], client=client, out=out, sleep=sleep)

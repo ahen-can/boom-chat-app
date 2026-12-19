@@ -30,7 +30,7 @@ Datasets live in their own databases (`ds_music`, `ds_pagila`) and are never wri
 ## saved_questions
 | Field | Type | Notes |
 |---|---|---|
-| id | serial PK | used by `run-question <id>` |
+| id | serial PK | used by `run-question <id>`. Two are seeded (`app/schema.sql`): 1, the commute playlist with its rule; 2, the most-played artists of the last 2 days, no rule (D53) |
 | text | text | ≤ 2,000 chars |
 | dataset | text → datasets | |
 | rule | jsonb null | e.g. `{"type":"playlist","listener":"asha_commutes","window_days":30,"min_minutes":28,"max_minutes":30,"unique_by":"artist"}` |

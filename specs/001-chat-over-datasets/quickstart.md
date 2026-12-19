@@ -7,7 +7,7 @@
    cp .env.example .env    # set SARVAM_API_KEY
    docker compose up -d --build
    ```
-   Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`; the flags arrive in Phase 6). Saved question #1 is the commute-playlist question.
+   Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`; the flags arrive in Phase 6). Saved question #1 is the commute-playlist question; #2 asks for the most-played artists of the last 2 days.
 2. **Ask in the client:** run saved question #1.
    - Expected: a clarification about `tracks.length` → answer "milliseconds". (Phase 6. Until then the model reads the unit from the sample values and states it in its notes, as in the T035 runs.)
    - The live trace shows tool calls.

@@ -142,6 +142,8 @@ description: "Task list for 001-chat-over-datasets"
 
 Built 2026-12-19 (D53): 11 CLI tests (`test_cli.py`) and 13 save tests (`test_questions.py`), written first and seen failing; 4 history-row page tests; the batch test `db/admin/test-add-batch.sh`. Deliberate breaks caught: 8 of 8 in the CLI and save code, 2 of 2 in the batch script. Seeded question 2 for the demo's guaranteed difference. Checked in a browser and a terminal against the scripted demo.
 
+**Phase 5 checkpoint (2026-12-19):** the S2 demo rehearsed with the real model, ₹0.63 for 3 runs (`docs/research/deepseek-on-sarvam.md`). The batch is now applied to this machine's `ds_music`. Audit: traceability rows B7, B14, B20 and C1 still said "comes with T038/T039/T040"; fixed. `DATASET.md` claimed the runner-up has 6 plays after the batch, which is only true on a fresh load (play times are relative to load time); corrected.
+
 ## Phase 6: User Story 4, clarification (P2)
 
 - [ ] T041 [P] [US4] `backend/tests/test_clarification.py` (FakeModel):

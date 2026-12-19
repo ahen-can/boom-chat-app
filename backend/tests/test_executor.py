@@ -7,6 +7,7 @@ Needs the Compose database: `docker compose run --rm backend pytest tests/test_e
 import os
 import uuid
 
+import psycopg
 import pytest
 
 from fakes import FakeMcp, FakeModel, answer_reply, tool_reply
@@ -168,6 +169,9 @@ async def test_the_production_path_with_the_real_mcp_server(fresh_schema):
     assert "CREATE TABLE plays" in model.calls[0][0]["content"]
     finished = [e["payload"] for e in run["events"] if e["type"] == "tool_call_finished"]
     assert finished[0]["ok"] is True
-    assert "1550" in model.calls[1][-1]["content"]  # the real count went back to the model
+    # The real count went back to the model. Read it live: the demo batch adds 6 tracks (1,550 -> 1,556).
+    async with await psycopg.AsyncConnection.connect(os.environ["READER_DSN_TEMPLATE"].format(db="ds_music")) as conn:
+        tracks = (await (await conn.execute("SELECT count(*) FROM tracks")).fetchone())[0]
+    assert f"[[{tracks}]]" in model.calls[1][-1]["content"]
     assert run["status"] == "succeeded_rule_failed"
     assert any("999999" in v for v in run["rule_check"]["violations"])
