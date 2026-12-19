@@ -38,7 +38,7 @@ calls only when resend_reasoning is on (the default, decision D40).
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
 from app.agent.model import ModelError, ModelReply

@@ -32,6 +32,11 @@ def test_status_reports_each_part(monkeypatch):
     assert set(s["mcp"]) >= {"ok", "url"}
     assert s["model"] == {"provider": "sarvam", "id": load_settings().model_id, "api_key_configured": True}
     assert s["limits"]["max_model_calls"] == int(os.environ.get("MAX_MODEL_CALLS", "2"))
+    settings = load_settings()
+    assert s["limits"] == {"max_model_calls": settings.max_model_calls, "max_steps_per_run": settings.max_steps,
+                           "max_tool_calls_per_reply": settings.max_tool_calls_per_reply,
+                           "max_tokens_per_reply": settings.max_tokens_per_reply,
+                           "resend_reasoning": settings.resend_reasoning}
     assert s["status"] in {"ok", "degraded"}
     assert FAKE_KEY not in r.text
 

@@ -35,14 +35,14 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
 
 ## Saved questions
 - `POST /api/questions` `{text, dataset, rule|null}` → **201** `{question}`
-- `GET /api/questions` → `{questions: [...]}`, each with its latest run summary
+- `GET /api/questions` → `{questions: [...]}`, each with its latest run summary `latest_run: {id, status, created_at, headline} | null`. Built in step 4i (D48); `POST` comes with T037.
 
 ## Datasets
-- `GET /api/datasets` → `[{name, title, status, profile_summary, ambiguous_fields, clarifications}]`
+- `GET /api/datasets` → `[{name, title, status, profile_summary, ambiguous_fields, clarifications}]`. Built in step 4i with `name`, `title`, `status`; the other fields come with T042, T043 and T048.
 - `POST /api/datasets/{name}/refresh` → rebuilds the profile (used by `attach-dataset`)
 
 ## Status
-Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.
+Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run, max_tool_calls_per_reply, max_tokens_per_reply, resend_reasoning}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.
 
 Added in Phase 3 (built): `model_gate: {limit, in_flight, waiting, peak}` and `runs: {queued, running, waiting_for_model, needs_clarification}` (counts of unfinished runs).
 

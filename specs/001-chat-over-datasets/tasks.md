@@ -83,7 +83,7 @@ description: "Task list for 001-chat-over-datasets"
 
 **Goal**: ask a question, watch the trace, get an answer-first, rule-checked result.
 
-**Independent test**: `pytest tests/test_rule.py tests/test_loop.py`, then the quickstart step 2 with the real model.
+**Independent test**: `pytest tests/test_rule.py tests/test_loop.py`, then the quickstart step 2 with the real model (its clarification part needs Phase 6; until then the model reads the unit from sample values, as in T035).
 
 ### Tests first
 - [x] T026 [P] [US1] `backend/tests/test_rule.py` (graded): `check_playlist` with (written 2026-12-19: 25 tests. They fail on a placeholder until T029 ports the function, and pass against the original in `check_feasible.py`; D37)
@@ -94,7 +94,7 @@ description: "Task list for 001-chat-over-datasets"
   - a track never played by the listener
   - a duration in seconds vs ms
   - **renamed fields** via the mapping
-- [x] T027 [P] [US1] `backend/tests/test_loop.py` (FakeModel): (written 2026-12-19: 30 tests, failing on a placeholder until T032. Also covers the rule check after a valid answer, tool errors sent back to the model, the answer schema, a configurable step cap, and `ask_user_clarification` stopping the run. The loop gets the model, tools, trace and rule check as arguments, so these tests need no database)
+- [x] T027 [P] [US1] `backend/tests/test_loop.py` (FakeModel): (written 2026-12-19: 30 tests, failing on a placeholder until T032; 35 since steps 4d and 4e. Also covers the rule check after a valid answer, tool errors sent back to the model, the answer schema, a configurable step cap, and `ask_user_clarification` stopping the run. The loop gets the model, tools, trace and rule check as arguments, so these tests need no database)
   - parallel tool calls each get a `tool` message
   - model narration recorded as `model_note`
   - an invalid `submit_answer` is sent back once
@@ -124,6 +124,8 @@ description: "Task list for 001-chat-over-datasets"
 - [x] T035 [US1] Real-model smoke check (manual, a few rupees): the playlist question end to end; record the result in `docs/research/deepseek-on-sarvam.md` (done 2026-12-19: two runs, both passed the rule check; with reasoning resent 5 steps, 20 s, ₹0.52; without, 10 steps, 34 s, ₹0.55, one reply cut off. Results in `docs/research/deepseek-on-sarvam.md`; `max_tokens` flagged as D49)
 
 **Checkpoint**: MVP. A question in the client produces a rule-checked answer with a live trace.
+
+**Checkpoint audited 2026-12-19** (after T035): backend 259 tests, MCP 45, page logic 18 (`node --test`); two real-model runs passed the rule check. Fixed in the audit: two unused imports; `/api/status` now reports all five run limits; the data model's event list and payloads, the HTTP contract (the two read endpoints, status limits) and the quickstart (what needs later phases) brought in line with the code; six traceability rows that claimed less than the code; D50 records reasons for three limits that had none. Open: FR-034's "one command" doesn't yet cover the page tests (decision pending).
 
 ## Phase 5: User Story 2, save and re-run from the client and the CLI (P1)
 

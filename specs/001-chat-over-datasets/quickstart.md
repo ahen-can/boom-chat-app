@@ -7,9 +7,9 @@
    cp .env.example .env    # set SARVAM_API_KEY
    docker compose up -d --build
    ```
-   Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`). Saved question #1 is the commute-playlist question.
+   Open http://localhost:8000. Expected: the `music` dataset is listed, with ambiguous fields flagged (`tracks.length`, `plays.played_at`/`logged_at`; the flags arrive in Phase 6). Saved question #1 is the commute-playlist question.
 2. **Ask in the client:** run saved question #1.
-   - Expected: a clarification about `tracks.length` → answer "milliseconds".
+   - Expected: a clarification about `tracks.length` → answer "milliseconds". (Phase 6. Until then the model reads the unit from the sample values and states it in its notes, as in the T035 runs.)
    - The live trace shows tool calls.
    - The answer leads with the playlist, each pick has a reason, and the rule check passes (28–30 min, last 30 days, unique artists).
 3. **CLI with the client closed:**
@@ -37,5 +37,6 @@
    docker compose run --rm backend pytest
    ```
    Expected: all pass, including `test_rule`, `test_idempotency` and `test_concurrency`.
+   The web page's logic has its own tests, run on the host with Node 22+: `node --test backend/tests/js/*.test.mjs`.
 
 See [contracts/](./contracts/) for the API, CLI and tool shapes, and [data-model.md](./data-model.md) for run states.

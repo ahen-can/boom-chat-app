@@ -63,8 +63,8 @@ Indexes: `(created_at desc)`, `(saved_question_id, created_at desc)`, `(status)`
 |---|---|---|
 | run_id | uuid → runs | |
 | seq | int | 1, 2, 3 … per run; the SSE event id |
-| type | text | `status`, `waiting_for_model`, `model_call_started`, `model_call_finished`, `model_note`, `tool_call_started`, `tool_call_finished`, `clarification_requested`, `clarification_answered`, `rule_check`, `error` |
-| payload | jsonb | e.g. tool `{name, inputs, status, summary, rows, ms}`; redacted before insert |
+| type | text | `status`, `waiting_for_model`, `model_call_started`, `model_call_finished`, `model_note`, `tool_call_started`, `tool_call_finished`, `model_retry`, `clarification_requested`, `clarification_answered` (Phase 6), `rule_check`, `error` |
+| payload | jsonb | e.g. `tool_call_started` `{step, tool, arguments}`, then `tool_call_finished` `{step, tool, ok, summary}` or `{step, tool, ok: false, error}`; redacted before insert |
 | created_at | timestamptz | |
 | | | PK (run_id, seq) |
 
