@@ -93,6 +93,16 @@ INSERT INTO saved_questions (id, text, dataset, rule) VALUES (
       "min_minutes": 28, "max_minutes": 30, "unique_by": "artist"}'
 ) ON CONFLICT (id) DO NOTHING;
 
--- The seed used an explicit id, so move the id counter past it: the next saved question gets 2.
+-- For the demo (decision D53): unlike the playlist, this answer is fixed by the data, and the
+-- demo batch changes it (Wild Tides becomes the most-played artist of the last 2 days).
+INSERT INTO saved_questions (id, text, dataset, rule) VALUES (
+    2,
+    'I''m Asha (listener handle asha_commutes). Who were my most-played artists in the last 2 days, '
+    'and how many plays did each get?',
+    'music',
+    NULL
+) ON CONFLICT (id) DO NOTHING;
+
+-- The seeds used explicit ids, so move the id counter past them: the next saved question gets 3.
 SELECT setval(pg_get_serial_sequence('saved_questions', 'id'),
               GREATEST((SELECT max(id) FROM saved_questions), 1));

@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten }
+import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow }
   from "../../app/static/view.js";
 
 const ev = (id, type, data) => ({ id: String(id), type, data });
@@ -211,6 +211,40 @@ test("a rule check that couldn't fetch its data shows no evidence, only the viol
   const v = answerView(run);
   assert.equal(v.rule.evidence, null);
   assert.deepEqual(v.selections.map((s) => s.length), [null, null, null]);
+});
+
+// ------------------------------------------------------------ history (T039)
+
+const BASE_RUN = { id: "4b98305e-1111-2222-3333-444455556666", created_at: "2026-12-19T16:43:50.178+00:00",
+                   origin: "cli", saved_question_id: 2 };
+
+test("a history row says when, where from, the status, and the headline", () => {
+  const row = historyRow({ ...BASE_RUN, status: "succeeded", answer: { headline: "Wild Tides, 15 plays." } }, "UTC");
+  assert.deepEqual(row, { id: BASE_RUN.id, when: "2026-12-19 16:43", origin: "cli", question: "saved question 2",
+                          status: "succeeded", result: "Wild Tides, 15 plays.", tone: "ok" });
+});
+
+test("a failed run shows its failure message, a rule failure its first violation", () => {
+  const failed = historyRow({ ...BASE_RUN, status: "failed", failure: { message: "The model service did not answer." } }, "UTC");
+  assert.equal(failed.result, "The model service did not answer.");
+  assert.equal(failed.tone, "error");
+  const ruled = historyRow({ ...BASE_RUN, status: "succeeded_rule_failed", answer: { headline: "A playlist." },
+                             rule_check: { passed: false, violations: ["total 31:14 is outside 28-30 min"] } }, "UTC");
+  assert.equal(ruled.result, "A playlist. (rule check failed: total 31:14 is outside 28-30 min)");
+  assert.equal(ruled.tone, "error");
+});
+
+test("unfinished runs and ad hoc questions say so", () => {
+  const running = historyRow({ ...BASE_RUN, status: "running", saved_question_id: null, origin: "web" }, "UTC");
+  assert.equal(running.result, "still running");
+  assert.equal(running.tone, "running");
+  assert.equal(running.question, "one-off question");
+  assert.equal(historyRow({ ...BASE_RUN, status: "needs_clarification" }, "UTC").result, "waiting for an answer to the model's question");
+});
+
+test("a long headline is shortened in the list", () => {
+  const row = historyRow({ ...BASE_RUN, status: "succeeded", answer: { headline: "x".repeat(500) } }, "UTC");
+  assert.equal(row.result.length, SHORT_CHARS + 1);
 });
 
 // ------------------------------------------------------------ long text, safety

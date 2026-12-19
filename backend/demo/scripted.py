@@ -17,6 +17,13 @@ then open the links it prints, on http://localhost:8010. Ctrl-C stops it. Runs i
   3. "Which device gets the most plays?": a comparison table
   4. with --live, a run held mid-way, to show a run in progress
 
+It keeps one more scripted answer, for saved question 2 (Asha's most-played artists of the
+last 2 days), so the command-line client can be tried too. Start the demo with a name
+(`docker compose run --rm --name boom-demo -p 8010:8010 backend python demo/scripted.py`),
+then from a second terminal:
+
+    docker exec -e API_URL=http://localhost:8010 boom-demo run-question 2
+
 Used to check the page in a browser (decision D48) and to record the demo without credits.
 """
 
@@ -61,6 +68,10 @@ async def build_scripts() -> dict[str, list]:
         candidates = await (await conn.execute(CANDIDATES)).fetchall()
         devices = await (await conn.execute(
             "SELECT device, count(*) FROM plays GROUP BY device ORDER BY count(*) DESC, device")).fetchall()
+        top_recent = await (await conn.execute("""
+            SELECT a.name, count(*) FROM plays p JOIN tracks t ON t.id = p.track_id JOIN artists a ON a.id = t.artist_id
+             WHERE p.listener_id = 1 AND p.played_at >= now() - interval '2 days'
+             GROUP BY a.name ORDER BY count(*) DESC, a.name LIMIT 5""")).fetchall()
         same_artist = await (await conn.execute(
             "SELECT t.id, t.title, a.name FROM tracks t JOIN artists a ON a.id = t.artist_id "
             "WHERE t.artist_id = %s ORDER BY t.id", (candidates[0][4],))).fetchall()
@@ -104,7 +115,20 @@ async def build_scripts() -> dict[str, list]:
     ]
     live = [tool_reply("run_query", {"dataset": "music", "sql": "SELECT count(*) FROM plays"}, note="Counting plays."),
             tool_reply("submit_answer", {"headline": "Counted.", "kind": "other"})]
-    return {"playlist": playlist, "broken": broken, "comparison": comparison, "live": live}
+    recent_sql = ("SELECT a.name, count(*) AS plays FROM plays p JOIN tracks t ON t.id = p.track_id "
+                  "JOIN artists a ON a.id = t.artist_id JOIN listeners l ON l.id = p.listener_id "
+                  "WHERE l.handle = 'asha_commutes' AND p.played_at >= now() - interval '2 days' "
+                  "GROUP BY a.name ORDER BY plays DESC LIMIT 5")
+    recent = [
+        tool_reply("run_query", {"dataset": "music", "sql": recent_sql}, note="Counting Asha's plays per artist."),
+        tool_reply("submit_answer", {
+            "headline": (f"{top_recent[0][0]} leads the last 2 days with {top_recent[0][1]} plays." if top_recent
+                         else "Asha played nothing in the last 2 days."),
+            "kind": "comparison",
+            "table": {"columns": [{"label": "Artist"}, {"label": "Plays", "unit": "count"}],
+                      "rows": [[name, n] for name, n in top_recent]}}),
+    ]
+    return {"playlist": playlist, "broken": broken, "comparison": comparison, "live": live, "recent": recent}
 
 
 async def make_runs(client: httpx.AsyncClient, model: FakeModel, *, live: bool) -> list[tuple[str, str]]:
@@ -135,7 +159,9 @@ async def main() -> None:
     args = parser.parse_args()
 
     scripts = await build_scripts()
-    model = FakeModel(scripts["playlist"] + scripts["broken"] + scripts["comparison"] + scripts["live"])
+    queue = scripts["playlist"] + scripts["broken"] + scripts["comparison"]
+    # --live holds the next run, so question 2's answer for the CLI only fits without it.
+    model = FakeModel(queue + (scripts["live"] if args.live else scripts["recent"]))
     schema = f"demo_{uuid.uuid4().hex[:8]}"
     dsn = os.environ["APP_DSN"]
     async with await psycopg.AsyncConnection.connect(dsn, autocommit=True) as conn:

@@ -12,16 +12,16 @@
    - Expected: a clarification about `tracks.length` → answer "milliseconds". (Phase 6. Until then the model reads the unit from the sample values and states it in its notes, as in the T035 runs.)
    - The live trace shows tool calls.
    - The answer leads with the playlist, each pick has a reason, and the rule check passes (28–30 min, last 30 days, unique artists).
-3. **CLI with the client closed:**
+3. **CLI with the client closed:** first run saved question #2 ("my most-played artists in the last 2 days") in the client, then:
    ```bash
    docker compose exec db /admin/add-batch.sh
+   docker compose exec backend run-question 2
    docker compose exec backend run-question 1
    ```
    Expected:
-   - no clarification (it's remembered)
-   - a trace printed line by line, then the answer and "rule check: passed", exit code 0
-   - "Wild Tides" (artist 251) is now eligible
-   - two entries for question 1 in `list-runs` and in the client history
+   - question 2: a trace printed line by line, then a table led by Wild Tides with 15 plays, exit code 0. Before the batch, no artist had more than a handful (a four-way tie at 3 on 2026-12-19). This is the difference the data guarantees (D53).
+   - question 1: no clarification (it's remembered, Phase 6), the answer and "rule check: passed", exit code 0; "Wild Tides" (artist 251) is now eligible, and may appear
+   - both entries for each question in `list-runs` and in the client's History
 4. **Second dataset:**
    ```bash
    docker compose exec db /admin/attach-dataset.sh pagila

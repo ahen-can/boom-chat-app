@@ -23,7 +23,7 @@ In the page, press **Run** on the saved playlist question, or type your own. A r
 docker compose run --rm backend pytest
 ```
 
-This runs every backend test, including the web page's logic tests, with no API key and no credits: the model is replaced by a scripted fake. It covers the playlist rule (`test_rule.py`), duplicate requests (`test_idempotency.py`) and the limit of 2 model calls at a time (`test_concurrency.py`). The tool server has its own tests: `docker compose run --rm mcp pytest`.
+This runs every backend test, including the web page's logic tests, with no API key and no credits: the model is replaced by a scripted fake. It covers the playlist rule (`test_rule.py`), duplicate requests (`test_idempotency.py`) and the limit of 2 model calls at a time (`test_concurrency.py`). The tool server has its own tests: `docker compose run --rm mcp pytest`. The demo batch script is tested inside the database container, on a throwaway copy of the data: `docker compose exec db /admin/test-add-batch.sh`.
 
 ## Try it without credits
 
@@ -34,6 +34,28 @@ docker compose run --rm -p 8010:8010 backend python demo/scripted.py --live
 ```
 
 It prints links on http://localhost:8010 to four runs: a playlist that passes the rule check, one that fails it (one artist twice), a comparison table, and a run still in progress. Ctrl-C stops it and removes its data.
+
+To try the command-line client against it, start it without `--live` and with a name, then run the client from a second terminal:
+
+```bash
+docker compose run --rm --name boom-demo -p 8010:8010 backend python demo/scripted.py
+docker exec -e API_URL=http://localhost:8010 boom-demo run-question 2
+```
+
+## Save, re-run, and the command line
+
+Save a question from the page with "Save question"; the saved list has a Run button for each, and the History list shows every run (from the page or the command line) with its time, status and headline or failure. The command-line client talks to the same backend, so it works with the page closed:
+
+```bash
+docker compose exec backend list-questions
+docker compose exec backend run-question 2      # prints the trace live, then the answer
+docker compose exec backend list-runs
+docker compose exec backend show-run <run-id>
+```
+
+`run-question` exits 0 when the run succeeded, 2 when the rule check failed, 3 when the model needs an answer from you, and 1 when the run failed. It resends a lost request with the same Idempotency-Key, so a dropped connection never makes a second run, and it resumes a dropped trace where it stopped.
+
+The demo batch adds new listening history: `docker compose exec db /admin/add-batch.sh` adds the artist Wild Tides with 6 tracks and 40 of Asha's plays in the last 2 days (`datasets/music/DATASET.md`). It refuses to run twice. Saved question 2 ("my most-played artists in the last 2 days") must then answer differently: Wild Tides leads with 15 plays.
 
 ## How it works
 
@@ -63,9 +85,9 @@ All in `.env` (see `.env.example`); the defaults are below.
 
 ## What's built, and what's next
 
-Built: asking and live tracing in the page, the agent loop over read-only tools, the rule check, safe retries and the model-call limit, all with tests. Two real-model runs of the playlist question both passed the rule check.
+Built: asking and live tracing in the page, the agent loop over read-only tools, the rule check, safe retries and the model-call limit, saving questions, the run history, the `run-question` command-line client and the demo batch, all with tests. Two real-model runs of the playlist question both passed the rule check.
 
-Next: saving questions from the page, the `run-question` command-line client and the run history; asking you when a column's meaning is unclear (for example whether `tracks.length` is seconds or milliseconds); recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Next: asking you when a column's meaning is unclear (for example whether `tracks.length` is seconds or milliseconds); recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 
 ## Where the docs are
 

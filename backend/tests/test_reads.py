@@ -26,7 +26,9 @@ async def test_questions_lists_the_saved_questions_with_their_rule(fresh_schema)
     async with running_app(FakeModel([answer_reply()]), schema=fresh_schema) as (client, _):
         r = await client.get("/api/questions")
     assert r.status_code == 200
-    [q] = r.json()["questions"]
+    questions = r.json()["questions"]
+    assert [x["id"] for x in questions] == [1, 2]  # both seeded; 2 has no rule (test_questions.py)
+    q = questions[0]
     assert q["id"] == 1 and q["dataset"] == "music"
     assert q["text"].startswith("I'm Asha")
     assert q["rule"]["listener"] == "asha_commutes" and q["rule"]["max_minutes"] == 30
@@ -42,7 +44,7 @@ async def test_a_question_shows_its_latest_run(fresh_schema):
                                   headers={"Idempotency-Key": str(uuid.uuid4())})
             ids.append(r.json()["id"])
             await wait_for_status(client, ids[-1])
-        [q] = (await client.get("/api/questions")).json()["questions"]
+        q = (await client.get("/api/questions")).json()["questions"][0]
     latest = q["latest_run"]
     assert latest["id"] == ids[-1]
     assert set(latest) == {"id", "status", "created_at", "headline"}

@@ -36,3 +36,10 @@ details summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
 .selections .length { font-variant-numeric: tabular-nums; }
 .evidence { margin-top: .5rem; font-size: .88rem; }
 .evidence ul { margin: .25rem 0; padding-left: 1.2rem; }
+.buttons { display: flex; gap: .5rem; flex-wrap: wrap; }
+button.secondary { background: transparent; color: inherit; border: 1px solid currentColor; }
+.history { list-style: none; padding: 0; font-size: .88rem; }
+.history li { padding: .35rem 0 .35rem .6rem; border-left: 3px solid #ccc; margin-bottom: .3rem; }
+.history li.state-ok { border-color: #1a7f5a; }
+.history li.state-error { border-color: #b42318; }
+.history .result { display: block; color: #444; overflow-wrap: anywhere; }

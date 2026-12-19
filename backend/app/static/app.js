@@ -2,7 +2,7 @@
 // Logic lives in view.js (tested with Node); this file only fetches and draws. Every
 // piece of text goes on screen as text (textContent), never as HTML: headlines, SQL and
 // sample values come from the model and the data, so they're treated as untrusted.
-import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten } from "./view.js";
+import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const EVENT_TYPES = ["status", "model_note", "tool_call_started", "tool_call_finished", "waiting_for_model",
@@ -79,6 +79,38 @@ async function ask(url, body) {
   }
 }
 
+// Saving takes no Idempotency-Key (D53): the button stays disabled while a save is in
+// flight, and a rare duplicate saved question is harmless.
+$("save").addEventListener("click", async () => {
+  if (busy || !$("ask-form").reportValidity()) return;
+  setBusy(true);
+  $("ask-error").hidden = true;
+  try {
+    const res = await fetch("/api/questions", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: $("question").value.trim(), dataset: $("dataset").value }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.message || `Could not save the question (HTTP ${res.status}).`);
+    await loadSaved();
+  } catch (e) {
+    $("ask-error").textContent = e.message;
+    $("ask-error").hidden = false;
+  } finally {
+    setBusy(false);
+  }
+});
+
+async function loadHistory() {
+  const { runs } = await (await fetch("/api/runs?limit=50")).json();
+  $("history").replaceChildren(...runs.map((run) => {
+    const r = historyRow(run);
+    return el("li", { class: `state-${r.tone}` },
+      el("a", { href: `#run=${r.id}` }, r.when), ` · ${r.origin} · ${r.question} · `,
+      el("strong", {}, r.status), el("span", { class: "result" }, r.result));
+  }));
+}
+
 $("ask-form").addEventListener("submit", (e) => {
   e.preventDefault();
   ask("/api/runs", { question: $("question").value.trim(), dataset: $("dataset").value, origin: "web" });
@@ -124,6 +156,7 @@ function follow(runId) {
         source = null;
         showRun(runId, true);
         loadSaved();
+        loadHistory();
         return;
       }
       trace = applyEvent(trace, { id: e.lastEventId || undefined, type, data: JSON.parse(e.data) });
@@ -219,4 +252,7 @@ fetch("/api/status").then((r) => r.json()).then((s) => {
 
 loadDatasets().catch(() => {});
 loadSaved().catch(() => {});
+loadHistory().catch(() => {});
+// Runs started from the command line show up when you come back to the tab.
+window.addEventListener("focus", () => { loadSaved().catch(() => {}); loadHistory().catch(() => {}); });
 fromHash();

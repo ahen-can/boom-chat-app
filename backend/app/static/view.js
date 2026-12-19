@@ -176,3 +176,32 @@ export function shorten(text, max = SHORT_CHARS) {
   const full = String(text ?? "");
   return full.length > max ? { short: full.slice(0, max) + "…", full, cut: true } : { short: full, full, cut: false };
 }
+
+const TONE = { succeeded: "ok", succeeded_rule_failed: "error", failed: "error" };
+
+/** One line of the run history (T039): when, from where (web or cli), which question, the
+ *  status, and the headline or a useful failure message. `timeZone` is for tests; the page
+ *  shows the reader's local time. */
+export function historyRow(run, timeZone = undefined) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date(run.created_at)).map((p) => [p.type, p.value]));
+  const headline = run.answer && run.answer.headline;
+  let result;
+  if (run.status === "failed") result = (run.failure && run.failure.message) || "failed";
+  else if (run.status === "needs_clarification") result = "waiting for an answer to the model's question";
+  else if (!headline) result = "still running";
+  else if (run.status === "succeeded_rule_failed") {
+    const first = ((run.rule_check && run.rule_check.violations) || [])[0];
+    result = first ? `${headline} (rule check failed: ${first})` : `${headline} (rule check failed)`;
+  } else result = headline;
+  return {
+    id: run.id,
+    when: `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`,
+    origin: run.origin,
+    question: run.saved_question_id ? `saved question ${run.saved_question_id}` : "one-off question",
+    status: run.status,
+    result: shorten(result).short,
+    tone: TONE[run.status] || "running",
+  };
+}

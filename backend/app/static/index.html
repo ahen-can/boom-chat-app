@@ -19,11 +19,17 @@
         <label>Dataset <select id="dataset" required></select></label>
         <label>Question <textarea id="question" rows="3" maxlength="2000" required
           placeholder="How many tracks does each artist have?"></textarea></label>
-        <button id="run" type="submit">Run</button>
+        <div class="buttons">
+          <button id="run" type="submit">Run</button>
+          <button id="save" type="button" class="secondary">Save question</button>
+        </div>
       </form>
       <h3>Saved questions</h3>
       <ul id="saved" class="saved"></ul>
       <p id="ask-error" class="bad" role="alert" hidden></p>
+      <h3>History</h3>
+      <p class="meta">Every run, from this page or the command line, newest first. Open one to see its answer and trace.</p>
+      <ul id="history" class="history"></ul>
     </section>
 
     <section id="result" aria-labelledby="result-title" hidden>

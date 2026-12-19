@@ -131,14 +131,16 @@ description: "Task list for 001-chat-over-datasets"
 
 **Independent test**: quickstart step 3.
 
-- [ ] T036 [P] [US2] `backend/tests/test_cli.py`:
+- [x] T036 [P] [US2] `backend/tests/test_cli.py`:
   - `run-question` reuses one key across a simulated connection drop (one run created)
   - exit codes per contracts/cli.md
   - resumes the trace after a drop
-- [ ] T037 [US2] `backend/app/api/questions.py`: `POST`/`GET /api/questions` (rule validation) (`GET /api/questions`, with each question's latest run, was brought forward on 2026-12-19 for the page (D48); `POST` remains)
-- [ ] T038 [US2] `backend/app/cli.py`: `run-question`, `list-runs`, `show-run`, `list-questions` (httpx; same-key retry with backoff; SSE follow with `Last-Event-ID`)
-- [ ] T039 [US2] Client: Save button, saved-questions list with Run, history list (time, origin, status, headline or failure) and the run detail view with its stored trace
-- [ ] T040 [US2] `db/admin/add-batch.sh` (runs in the `db` container; applies `add_batch.sql` once; refuses re-apply)
+- [x] T037 [US2] `backend/app/api/questions.py`: `POST`/`GET /api/questions` (rule validation) (`GET /api/questions`, with each question's latest run, was brought forward on 2026-12-19 for the page (D48); `POST` remains)
+- [x] T038 [US2] `backend/app/cli.py`: `run-question`, `list-runs`, `show-run`, `list-questions` (httpx; same-key retry with backoff; SSE follow with `Last-Event-ID`)
+- [x] T039 [US2] Client: Save button, saved-questions list with Run, history list (time, origin, status, headline or failure) and the run detail view with its stored trace
+- [x] T040 [US2] `db/admin/add-batch.sh` (runs in the `db` container; applies `add_batch.sql` once; refuses re-apply)
+
+Built 2026-12-19 (D53): 11 CLI tests (`test_cli.py`) and 13 save tests (`test_questions.py`), written first and seen failing; 4 history-row page tests; the batch test `db/admin/test-add-batch.sh`. Deliberate breaks caught: 8 of 8 in the CLI and save code, 2 of 2 in the batch script. Seeded question 2 for the demo's guaranteed difference. Checked in a browser and a terminal against the scripted demo.
 
 ## Phase 6: User Story 4, clarification (P2)
 

@@ -34,8 +34,11 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }`.
 - **409** if the run isn't in `needs_clarification`.
 
 ## Saved questions
-- `POST /api/questions` `{text, dataset, rule|null}` → **201** `{question}`
-- `GET /api/questions` → `{questions: [...]}`, each with its latest run summary `latest_run: {id, status, created_at, headline} | null`. Built in step 4i (D48); `POST` comes with T037.
+- `POST /api/questions` `{text, dataset, rule|null}` → **201** `{question}` (built in T037, D53). No Idempotency-Key: the brief's retry guarantee is about runs, and the page disables Save while saving.
+  - The text is trimmed; empty, or over 2,000 characters, is **422** (FastAPI validation).
+  - An unknown dataset is **422** `{"error":"unknown_dataset","message"}`.
+  - A rule the app can't check is **422** `{"error":"invalid_rule","message"}`. A playlist rule needs `type` "playlist", a non-empty `listener` handle, `window_days` a whole number ≥ 1, `min_minutes` and `max_minutes` numbers ≥ 0 with min ≤ max, and `unique_by` "artist" (the default).
+- `GET /api/questions` → `{questions: [...]}`, each with its latest run summary `latest_run: {id, status, created_at, headline} | null`. Built in step 4i (D48).
 
 ## Datasets
 - `GET /api/datasets` → `[{name, title, status, profile_summary, ambiguous_fields, clarifications}]`. Built in step 4i with `name`, `title`, `status`; the other fields come with T042, T043 and T048.

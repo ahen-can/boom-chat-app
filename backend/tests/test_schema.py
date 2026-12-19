@@ -25,7 +25,7 @@ async def test_reapplying_the_schema_changes_nothing(app_conn):
     await apply_schema(app_conn)
     await apply_schema(app_conn)
     assert await count(app_conn, "SELECT count(*) AS n FROM datasets") == 1
-    assert await count(app_conn, "SELECT count(*) AS n FROM saved_questions") == 1
+    assert await count(app_conn, "SELECT count(*) AS n FROM saved_questions") == 2  # the two seeds (D53)
 
 
 async def test_seed_question_carries_its_rule(app_conn):
@@ -34,11 +34,11 @@ async def test_seed_question_carries_its_rule(app_conn):
     assert row["rule"]["type"] == "playlist" and row["rule"]["max_minutes"] == 30
 
 
-async def test_next_saved_question_gets_id_2(app_conn):
+async def test_next_saved_question_gets_id_3(app_conn):
     cur = await app_conn.execute(
         "INSERT INTO saved_questions (text, dataset) VALUES ('another', 'music') RETURNING id"
     )
-    assert (await cur.fetchone())["id"] == 2
+    assert (await cur.fetchone())["id"] == 3  # after the two seeds
 
 
 async def test_same_idempotency_key_gives_one_run(app_conn):
