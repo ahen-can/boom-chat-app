@@ -4,29 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>boom: chat over datasets</title>
-  <style>
-    body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1rem; color: #1d1d1f; }
-    code, pre { background: #f2f2f4; border-radius: 4px; }
-    code { padding: 0 .25rem; }
-    pre { padding: .75rem; overflow-x: auto; font-size: 14px; }
-    .ok { color: #13795b; } .bad { color: #b42318; }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>boom: chat over datasets</h1>
-  <p>The backend is running. The chat client arrives in a later build step.</p>
-  <p>Health: <strong id="state">checking…</strong> (<a href="/api/status">raw status</a>)</p>
-  <pre id="status"></pre>
-  <script>
-    fetch("/api/status")
-      .then((r) => r.json())
-      .then((s) => {
-        const el = document.getElementById("state");
-        el.textContent = s.status;
-        el.className = s.status === "ok" ? "ok" : "bad";
-        document.getElementById("status").textContent = JSON.stringify(s, null, 2);
-      })
-      .catch((e) => { document.getElementById("state").textContent = "unreachable: " + e; });
-  </script>
+  <header>
+    <h1>boom: chat over datasets</h1>
+    <p class="health">Backend: <strong id="health">checking…</strong> · <a href="/api/status">status</a></p>
+  </header>
+
+  <main>
+    <section id="ask" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask</h2>
+      <form id="ask-form">
+        <label>Dataset <select id="dataset" required></select></label>
+        <label>Question <textarea id="question" rows="3" maxlength="2000" required
+          placeholder="How many tracks does each artist have?"></textarea></label>
+        <button id="run" type="submit">Run</button>
+      </form>
+      <h3>Saved questions</h3>
+      <ul id="saved" class="saved"></ul>
+      <p id="ask-error" class="bad" role="alert" hidden></p>
+    </section>
+
+    <section id="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title">Answer</h2>
+      <p id="run-meta" class="meta"></p>
+      <p id="run-question" class="question"></p>
+      <div id="answer" aria-live="polite"></div>
+      <h2>Trace</h2>
+      <ol id="trace" class="trace"></ol>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
 </body>
 </html>

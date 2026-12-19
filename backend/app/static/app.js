@@ -1,0 +1,209 @@
+// The web page: asks, then follows the run live over SSE (GET /api/runs/{id}/events).
+// Logic lives in view.js (tested with Node); this file only fetches and draws. Every
+// piece of text goes on screen as text (textContent), never as HTML: headlines, SQL and
+// sample values come from the model and the data, so they're treated as untrusted.
+import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten } from "./view.js";
+
+const $ = (id) => document.getElementById(id);
+const EVENT_TYPES = ["status", "model_note", "tool_call_started", "tool_call_finished", "waiting_for_model",
+  "model_retry", "error", "rule_check", "clarification_requested", "model_call_started", "model_call_finished", "end"];
+
+/** Build an element. Children that are strings become text nodes. */
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") node.className = v;
+    else if (v !== null && v !== undefined && v !== false) node.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
+/** A fresh Idempotency-Key. randomUUID exists only on secure pages (https or localhost);
+ *  opened over the local network by IP it doesn't, so fall back to getRandomValues. */
+function newKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** POST with one key per click; on a network error or 5xx, resend with the SAME key, so
+ *  the backend can't start the run twice (it answers 200 with the run it already has). */
+async function postRun(url, body) {
+  const key = newKey();
+  for (let attempt = 0; ; attempt++) {
+    let res = null;
+    try {
+      res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+                               body: JSON.stringify(body) });
+    } catch {
+      res = null;
+    }
+    const retry = shouldRetry(res ? { status: res.status } : { networkError: true });
+    if (!retry || attempt >= RETRY_DELAYS_MS.length) {
+      if (!res) throw new Error("The backend could not be reached. Check that it's running (docker compose ps).");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || (data.detail ? JSON.stringify(data.detail) : `HTTP ${res.status}`));
+      return data;
+    }
+    await sleep(RETRY_DELAYS_MS[attempt]);
+  }
+}
+
+// ------------------------------------------------------------ asking
+
+let busy = false;
+function setBusy(on) {
+  busy = on;
+  for (const b of document.querySelectorAll("button")) b.disabled = on;
+}
+
+async function ask(url, body) {
+  if (busy) return;
+  setBusy(true);
+  $("ask-error").hidden = true;
+  try {
+    const run = await postRun(url, body);
+    follow(run.id);
+    // On a narrow screen the answer is below the form: bring it into view.
+    if (window.matchMedia("(max-width: 52rem)").matches) $("result").scrollIntoView({ behavior: "smooth" });
+  } catch (e) {
+    $("ask-error").textContent = e.message;
+    $("ask-error").hidden = false;
+  } finally {
+    setBusy(false);
+  }
+}
+
+$("ask-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  ask("/api/runs", { question: $("question").value.trim(), dataset: $("dataset").value, origin: "web" });
+});
+
+async function loadDatasets() {
+  const list = await (await fetch("/api/datasets")).json();
+  $("dataset").replaceChildren(...list.map((d) => el("option", { value: d.name }, `${d.title} (${d.name})`)));
+}
+
+async function loadSaved() {
+  const { questions } = await (await fetch("/api/questions")).json();
+  $("saved").replaceChildren(...questions.map((q) => {
+    const last = q.latest_run;
+    const button = el("button", { type: "button" }, "Run");
+    button.disabled = busy;
+    button.addEventListener("click", () => ask(`/api/questions/${q.id}/runs`, { origin: "web" }));
+    const lastLine = last ? el("p", { class: "last" }, "Last run: ",
+      el("a", { href: `#run=${last.id}` }, `${last.status}`), last.headline ? ` · ${last.headline}` : "") : null;
+    return el("li", {}, el("p", { class: "text" }, q.text), q.rule ? el("p", { class: "last" }, "Has a rule the app checks itself.") : null,
+              button, lastLine);
+  }));
+}
+
+// ------------------------------------------------------------ following a run
+
+let source = null;
+let trace = newTrace();
+
+function follow(runId) {
+  if (source) source.close();
+  if (location.hash !== `#run=${runId}`) history.replaceState(null, "", `#run=${runId}`);
+  trace = newTrace();
+  $("result").hidden = false;
+  $("answer").replaceChildren();
+  drawTrace();
+  showRun(runId);  // the question and status line
+  source = new EventSource(`/api/runs/${runId}/events`);
+  for (const type of EVENT_TYPES) {
+    source.addEventListener(type, (e) => {
+      if (type === "end") {
+        source.close();
+        source = null;
+        showRun(runId, true);
+        loadSaved();
+        return;
+      }
+      trace = applyEvent(trace, { id: e.lastEventId || undefined, type, data: JSON.parse(e.data) });
+      drawTrace();
+      $("run-meta").textContent = `Status: ${trace.status ?? "queued"} · following live`;
+    });
+  }
+  source.onerror = () => {
+    if (source) $("run-meta").textContent = `Status: ${trace.status ?? "queued"} · connection lost, reconnecting…`;
+  };
+}
+
+async function showRun(runId, finished = false) {
+  const res = await fetch(`/api/runs/${runId}`);
+  if (!res.ok) {
+    $("run-meta").textContent = `No run with id ${runId}.`;
+    return;
+  }
+  const run = await res.json();
+  $("run-question").textContent = `${run.question} (${run.dataset}, from ${run.origin})`;
+  if (!finished) return;
+  const t = run.tokens || {};
+  $("run-meta").textContent = `Status: ${run.status} · ${run.model_calls} model call${run.model_calls === 1 ? "" : "s"}` +
+    (t.prompt !== undefined ? ` · ${t.prompt} prompt + ${t.completion} completion tokens (${t.cached ?? 0} cached)` : "");
+  drawAnswer(answerView(run, trace.clarification));
+}
+
+function drawAnswer(v) {
+  const parts = v.order.map((part) => {
+    switch (part) {
+      case "headline": return el("p", { class: "headline" }, v.headline);
+      case "selections": return el("ol", { class: "selections" }, v.selections.map((s) =>
+        el("li", {}, el("strong", {}, s.label || s.id), s.reason ? el("span", { class: "reason" }, ` · ${s.reason}`) : null)));
+      case "table": return el("table", {},
+        el("thead", {}, el("tr", {}, v.table.headers.map((h) => el("th", {}, h)))),
+        el("tbody", {}, v.table.rows.map((r) => el("tr", {}, r.map((c) => el("td", {}, c))))));
+      case "notes": return el("p", {}, v.notes);
+      case "rule": return el("div", {},
+        el("span", { class: `badge ${v.rule.passed ? "ok" : "bad"}` }, v.rule.passed ? "Rule check passed" : "Rule check failed"),
+        v.rule.violations.length ? el("ul", {}, v.rule.violations.map((x) => el("li", { class: "bad" }, x))) : null);
+      case "failure": return el("div", {}, el("p", { class: "bad" }, v.failure.message),
+        v.failure.detail ? el("p", { class: "meta" }, `Detail: ${v.failure.detail}`) : null);
+      case "clarification": return el("div", {}, el("p", { class: "headline" }, v.clarification.question),
+        v.clarification.options ? el("p", { class: "meta" }, `Options: ${v.clarification.options.join(", ")}`) : null,
+        el("p", { class: "meta" }, "Answering from the page comes in a later step."));
+      default: return null;
+    }
+  });
+  $("answer").replaceChildren(...parts.filter(Boolean));
+}
+
+function drawTrace() {
+  const thinking = trace.thinking ? [el("li", { class: "wait" }, `The model is thinking (step ${trace.thinking.step})…`)] : [];
+  $("trace").replaceChildren(...trace.rows.map((r) => {
+    if (r.kind !== "tool") return el("li", { class: r.kind }, r.text);
+    const icon = { running: "…", ok: "✓", error: "✗" }[r.state];
+    const inputs = Object.keys(r.inputs).length ? JSON.stringify(r.inputs) : null;
+    const result = r.result !== null ? shorten(r.result) : null;
+    return el("li", { class: `tool state-${r.state}` },
+      el("div", { class: "head" }, `Step ${r.step} · ${r.tool} `, el("span", { class: r.state === "error" ? "bad" : r.state === "ok" ? "ok" : "wait" }, icon)),
+      inputs ? el("div", { class: "inputs" }, inputs) : null,
+      r.sql ? el("pre", {}, el("code", {}, r.sql)) : null,
+      result ? el("div", { class: r.state === "error" ? "bad" : "" }, result.short) : null,
+      result && result.cut ? el("details", {}, el("summary", {}, "Full result"), el("pre", {}, result.full)) : null);
+  }), ...thinking);
+}
+
+// ------------------------------------------------------------ start
+
+function fromHash() {
+  const m = location.hash.match(/^#run=([0-9a-f-]{36})$/);
+  if (m) follow(m[1]);
+}
+window.addEventListener("hashchange", fromHash);
+
+fetch("/api/status").then((r) => r.json()).then((s) => {
+  $("health").textContent = s.status;
+  $("health").className = s.status === "ok" ? "ok" : "bad";
+}).catch(() => { $("health").textContent = "unreachable"; $("health").className = "bad"; });
+
+loadDatasets().catch(() => {});
+loadSaved().catch(() => {});
+fromHash();

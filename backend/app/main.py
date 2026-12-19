@@ -30,6 +30,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from app.agent.gate import ModelGate
 from app.agent.model import Model, SarvamModel
+from app.api import catalog  # noqa: F401  (adds the read-only list routes to the runs router)
 from app.api.events import ApiError  # also adds the events route to the runs router
 from app.api.runs import router as runs_router
 from app.config import Settings, load_settings

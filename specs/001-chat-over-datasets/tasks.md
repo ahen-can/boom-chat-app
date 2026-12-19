@@ -117,7 +117,7 @@ description: "Task list for 001-chat-over-datasets"
   - the dataset schema summary, ambiguous fields and stored clarifications
 - [x] T032 [US1] `backend/app/agent/loop.py`: the hand-written loop (gate → model → record narration → run every tool call → append results → repeat ≤ 12 steps), with validation of the `submit_answer` payload, then the rule check, then the terminal status (in progress 2026-12-19: `run_loop` built, the 30 tests in `test_loop.py` pass, six deliberate breaks each caught; `MAX_STEPS` and `RESEND_REASONING` (D40) are settings. Since step 4e: a cap of 8 tool calls per reply (D42, provisional) and `tool_error_unrecovered` (D43). Done 2026-12-19 (step 4g): the executor's `_think()` opens the run's MCP session, reads the schema, builds the prompts and runs the loop; a session or schema that can't be read fails the run as `tools_unavailable` before any model call. 11 tests in `test_executor.py`, one on the production path with the real MCP server and rule check; seven deliberate breaks each caught; the graded idempotency and concurrency tests pass 30 runs out of 30. A status change and its trace event are now written in one transaction (D45))
 - [x] T033 [US1] `backend/app/api/events.py`: SSE endpoint per contract (replay from the database, poll every 250 ms, `end` event) (done 2026-12-19, D47: FastAPI's built-in SSE (`fastapi.sse`), which also sends a keep-alive ping after 15 s of silence. Reads the status before the events, so `end` never comes before the last event. Six deliberate breaks each caught; the order break only by the forced-timing test)
-- [ ] T034 [US1] `backend/app/static/` (index.html, app.js, styles.css):
+- [x] T034 [US1] `backend/app/static/` (index.html, app.js, styles.css): (done 2026-12-19, D48. Logic in `view.js`, plain functions tested with `node --test backend/tests/js/*.test.mjs` (18 tests, Node 22+, nothing to install); six deliberate breaks each caught. Checked in headless Chromium against a demo app with a scripted model, the real MCP server and the real rule check: finished, comparison, live and phone-width views; a planted `<img onerror>` label stayed text. No browser test is committed. Also shows "the model is thinking" while a model call is in flight, and saved questions with a Run button)
   - dataset picker and question box (Run disabled while pending; one key per click; retry with the same key on network error)
   - answer panel: headline first, then the table with units or the selections with reasons, then the rule-check badge
   - live trace panel: one row per tool call with inputs, status, short result or error
@@ -133,7 +133,7 @@ description: "Task list for 001-chat-over-datasets"
   - `run-question` reuses one key across a simulated connection drop (one run created)
   - exit codes per contracts/cli.md
   - resumes the trace after a drop
-- [ ] T037 [US2] `backend/app/api/questions.py`: `POST`/`GET /api/questions` (rule validation)
+- [ ] T037 [US2] `backend/app/api/questions.py`: `POST`/`GET /api/questions` (rule validation) (`GET /api/questions`, with each question's latest run, was brought forward on 2026-12-19 for the page (D48); `POST` remains)
 - [ ] T038 [US2] `backend/app/cli.py`: `run-question`, `list-runs`, `show-run`, `list-questions` (httpx; same-key retry with backoff; SSE follow with `Last-Event-ID`)
 - [ ] T039 [US2] Client: Save button, saved-questions list with Run, history list (time, origin, status, headline or failure) and the run detail view with its stored trace
 - [ ] T040 [US2] `db/admin/add-batch.sh` (runs in the `db` container; applies `add_batch.sql` once; refuses re-apply)
@@ -161,7 +161,7 @@ description: "Task list for 001-chat-over-datasets"
 ## Phase 8: User Story 5, attach another dataset, including your own (P2)
 
 - [ ] T047 [US5] `db/admin/attach-dataset.sh <name> <file.sql>`, with `pagila` as a shortcut (runs in the `db` container: validate the name, refuse an existing dataset, create `ds_<name>`, load in one transaction and drop the database on failure, grant `reader` SELECT); the backend registers it on its next dataset listing and builds the profile
-- [ ] T048 [P] [US5] `backend/tests/test_own_dataset.py` (db): a small fixture dump with unfamiliar names (`performer`, `dur`, `heard_on`) attached through `attach-dataset.sh` → listed by `list_datasets`, `dur` flagged ambiguous, and the rule check passes using the model's field mapping only; invalid and existing names are refused
+- [ ] T048 [P] [US5] `backend/tests/test_own_dataset.py` (db): a small fixture dump with unfamiliar names (`performer`, `dur`, `heard_on`) attached through `attach-dataset.sh` → listed by `list_datasets`, `dur` flagged ambiguous, and the rule check passes using the model's field mapping only; invalid and existing names are refused (`GET /api/datasets` with name, title and status was brought forward on 2026-12-19 for the page (D48), read from the `datasets` table)
 - [ ] T049 [US5] Real-model check on Pagila (the comparison question → labeled table with units)
 
 ## Phase 9: User Story 7 and polish
