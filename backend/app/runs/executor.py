@@ -48,7 +48,7 @@ from psycopg_pool import AsyncConnectionPool
 from app.agent.gate import ModelGate
 from app.agent.loop import LoopResult, run_loop
 from app.agent.model import Model, ModelError, ModelReply
-from app.agent.prompts import load_schema, render_schema, system_prompt, user_message
+from app.agent.prompts import MAX_CONTEXT_TURNS, load_schema, render_schema, system_prompt, user_message
 from app.agent.retry import call_model
 from app.agent.tools import McpTools, ToolsUnavailable
 from app.config import Settings
@@ -152,6 +152,9 @@ class Executor:
                 resume = None
                 if run["messages"]:  # paused for a clarification, now answered
                     resume = (run["messages"], await self._last_step(run_id))
+                # A follow-up carries the conversation so far (D62). On a resume the saved
+                # messages already hold it.
+                earlier = await self._earlier_turns(run) if resume is None else None
 
                 async def check_rule(**kwargs: Any) -> dict[str, Any]:
                     mapping = dict(kwargs.get("field_mapping") or {})
@@ -161,7 +164,7 @@ class Executor:
                     return await self.check_rule(**{**kwargs, "field_mapping": mapping})
 
                 result = await run_loop(
-                    question=user_message(run["question"], run["rule"]), system_prompt=prompt,
+                    question=user_message(run["question"], run["rule"], earlier), system_prompt=prompt,
                     dataset=dataset, rule=run["rule"], call_model=call, tools=tools,
                     tool_schemas=tools.schemas, emit=emit, check_rule=check_rule,
                     max_steps=s.max_steps, resend_reasoning=s.resend_reasoning,
@@ -239,6 +242,18 @@ class Executor:
                 "SELECT coalesce(max((payload->>'step')::int), 0) AS step FROM run_events "
                 "WHERE run_id = %s AND payload ? 'step'", (run_id,))).fetchone()
         return row["step"]
+
+    async def _earlier_turns(self, run: dict[str, Any]) -> list[dict[str, Any]]:
+        """The last MAX_CONTEXT_TURNS turns before this one, oldest first (D62). Earlier turns
+        are all finished: a new turn is only accepted once the last one is."""
+        if not run.get("conversation_id") or (run.get("turn") or 1) <= 1:
+            return []
+        async with self.pool.connection() as conn:
+            rows = await (await conn.execute(
+                "SELECT turn, question, status, answer, failure, created_at FROM runs "
+                "WHERE conversation_id = %s AND turn < %s ORDER BY turn DESC LIMIT %s",
+                (run["conversation_id"], run["turn"], MAX_CONTEXT_TURNS))).fetchall()
+        return list(reversed(rows))
 
     async def _claim(self, run_id: Any) -> dict[str, Any] | None:
         async with self.pool.connection() as conn:

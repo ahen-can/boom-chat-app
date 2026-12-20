@@ -91,6 +91,9 @@ SUBMIT_ANSWER = {
                 },
                 "field_mapping": _FIELD_MAPPING,
                 "notes": {"type": "string", "description": "optional caveats, e.g. no valid answer exists and why"},
+                "standalone_question": {"type": "string", "description": (
+                    "only for a follow-up question: the question rewritten so it makes sense without "
+                    "the earlier turns")},
             },
             "required": ["headline", "kind"],
         },

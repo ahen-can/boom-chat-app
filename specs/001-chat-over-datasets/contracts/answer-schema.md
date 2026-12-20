@@ -22,9 +22,11 @@ These two tools are offered alongside the MCP tools. A run ends only through `su
     "listener_column": "listener_id", "listener_value": "1",
     "listeners_table": "listeners", "listener_id_column": "id", "listener_handle_column": "handle"
   },
-  "notes": "optional: caveats, e.g. no valid answer exists and why"
+  "notes": "optional: caveats, e.g. no valid answer exists and why",
+  "standalone_question": "optional: for a follow-up, the question rewritten to make sense on its own"
 }
 ```
+- `standalone_question` (D62) is asked for only on follow-up turns. It is optional, so a missing one never fails a run; when given it must be non-empty text. The page uses it to prefill Save.
 - `table` is required when `kind` is `comparison`; every column has a label, and units where values are quantities.
 - `selections` with reasons are required when `kind` is `recommendation`.
 - `field_mapping` is required when the run has a rule. The rule check builds its verification query from it, with identifiers quoted and the query sent through the read-only path. No column name is hardcoded.

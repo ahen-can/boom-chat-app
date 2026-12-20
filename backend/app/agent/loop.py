@@ -95,6 +95,9 @@ def answer_problems(args: Any, *, has_rule: bool) -> list[str]:
             problems.append("a recommendation needs selections")
         elif not all(isinstance(s, dict) and s.get("id") is not None and s.get("reason") for s in selections):
             problems.append("each selection needs an id and a reason")
+    standalone = args.get("standalone_question")
+    if standalone is not None and (not isinstance(standalone, str) or not standalone.strip()):
+        problems.append("standalone_question, when given, must be the question as text")
     if has_rule and not isinstance(args.get("field_mapping"), dict):
         problems.append("field_mapping is required for this question, so the rule can be checked")
     return problems
