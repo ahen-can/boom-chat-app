@@ -4,8 +4,8 @@ All tools are annotated `readOnlyHint: true` (`read_only_hint` in the Python SDK
 
 | Tool | Input | Output |
 |---|---|---|
-| `list_datasets` | – | `[{name, database}]` for databases named `ds_*` that `reader` can connect to |
-| `list_tables` | `{dataset}` | `[{table, row_count, columns:[{name, type}]}]` (exact counts; the datasets are small) |
+| `list_datasets` | – | `[{name, database, title}]` for databases named `ds_*` that `reader` can connect to; `title` is the database comment (`attach-dataset.sh --title`), or null (D60) |
+| `list_tables` | `{dataset}` | `[{table, kind, row_count, columns:[{name, type}]}]`, `kind` is `table` or `view`; the pieces of a partitioned table are left out, since the parent holds their rows (D61). Exact counts; the datasets are small |
 | `describe_table` | `{dataset, table}` | `{table, row_count, columns:[{name, type, nullable, samples:[≤5 distinct non-null]}], foreign_keys:[{column, references}]}` (foreign keys read from `pg_constraint`, because `information_schema` hides constraints from roles that don't own the table) |
 | `run_query` | `{dataset, sql}` (PostgreSQL 16 dialect) | `{columns:[...], rows:[[...]], row_count, truncated: bool, ms}` |
 

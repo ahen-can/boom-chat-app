@@ -70,7 +70,7 @@ A named Docker volume keeps it across restarts.
 | Brief item | Spec | Where it lives |
 |---|---|---|
 | One DB tech; ≥1,000 records loaded on first startup | FR-001, FR-002 | `db/init` scripts → `ds_music` (7,810 rows), loaded once by the Postgres entrypoint |
-| Attach another dataset (any PostgreSQL dump; Pagila bundled) | FR-003 | Admin script `db/admin/attach-dataset.sh <name> <file.sql>` or `… pagila` (in the `db` container) → loads it into `ds_<name>`, grants `reader`, triggers discovery |
+| Attach another dataset (any PostgreSQL dump; Pagila bundled) | FR-003 | Admin script `db/admin/attach-dataset.sh <name> <file.sql>` or `… pagila` (in the `db` container) → loads it into `ds_<name>`, grants `reader` SELECT only; the backend lists it on its next dataset listing and profiles it on its first run (D60) |
 | Discover tables, fields, types; different names work | FR-004, FR-005 | `mcp` `list_tables` / `describe_table`; backend profile cache; rule check takes the answer's field mapping |
 | Clarify ambiguous fields | FR-006 | Discovery flags; `ask_user_clarification` tool; `clarifications` table injected into the prompt |
 | Step cap per run; independent rule check | FR-011, FR-015 | `agent/loop.py` (≤16 steps, D57); `rules/verify.py` re-queries via the read-only path |
@@ -115,12 +115,15 @@ docker-compose.yml
 .env.example
 README.md
 db/
-└── init/                    # run once by the postgres image on an empty volume
-    ├── 00-roles-and-dbs.sh  # app + ds_music databases, reader/app roles
-    └── 10-music.sh          # loads datasets/music/music.sql into ds_music, grants reader
+├── init/                    # run once by the postgres image on an empty volume
+│   ├── 00-roles-and-dbs.sh  # app + ds_music databases, reader/app roles
+│   └── 10-music.sh          # loads datasets/music/music.sql into ds_music, grants reader
+└── admin/                   # run in the db container: add-batch.sh, attach-dataset.sh and their tests
 datasets/
 ├── music/                   # synthetic dataset (built in the research phase): generate.py, music.sql, add_batch.sql, DATASET.md
-└── pagila/                  # vendored v3.1.0 schema + data + LICENSE.txt
+├── pagila/                  # vendored v3.1.0 schema + data + LICENSE.txt
+└── fixtures/own-sample.sql  # unfamiliar names, for the own-dataset test
+scripts/test-own-dataset.sh  # attach the fixture, run test_own_dataset.py, drop it
 mcp/
 ├── Dockerfile
 ├── server.py                # list_datasets, list_tables, describe_table, run_query
@@ -130,6 +133,7 @@ backend/
 ├── Dockerfile
 ├── pyproject.toml
 ├── app/
+│   ├── serve.py             # entry point: uvicorn Server that stops runs when a stop begins (D59)
 │   ├── main.py              # FastAPI app, startup (schema, recovery), static files
 │   ├── config.py
 │   ├── db.py                # pool + schema.sql
@@ -138,16 +142,18 @@ backend/
 │   ├── runs/                # service (idempotent create), executor, recovery, events
 │   ├── agent/               # loop.py, model.py (SarvamModel), gate.py (ModelGate), prompts.py, tools.py (MCP client)
 │   ├── rules/               # playlist.py (check_playlist), verify.py (re-query via read-only path)
+│   ├── datasets/            # profile.py (ambiguity flags), registry.py (dataset list from MCP)
 │   ├── redact.py
 │   ├── messages.py          # failure-message catalogue
 │   ├── cli.py               # run-question, list-runs, show-run, list-questions
-│   └── static/              # index.html, app.js, styles.css
+│   └── static/              # index.html, app.js, view.js (tested logic), styles.css, fonts/
 └── tests/
     ├── fakes.py             # FakeModel, FakeTools
     ├── test_rule.py         # graded: dataset rule
     ├── test_idempotency.py  # graded: duplicate requests
     ├── test_concurrency.py  # graded: limit (5 runs, 2 held open)
-    └── test_recovery.py, test_redaction.py, test_messages.py
+    ├── test_recovery.py, test_shutdown.py, test_redaction.py, test_messages.py, ...
+    └── js/view.test.mjs     # page logic, run by test_page_logic.py
 evals/                       # optional: real-model question set + report
 docs/
 ├── design-decisions.md      # one page, for submission
