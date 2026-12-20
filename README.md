@@ -9,11 +9,13 @@ The bundled dataset is a listening history: 250 artists, 1,550 tracks, 5 listene
 You need Docker with Compose v2 and a Sarvam API key. The page is served on port 8000; if that port is taken, start with `APP_PORT=8080 docker compose up -d --build` and open http://localhost:8080 instead.
 
 ```bash
+git clone https://github.com/ahen-can/boom-chat-app.git
+cd boom-chat-app
 cp .env.example .env          # then put your key in SARVAM_API_KEY
 docker compose up -d --build
 ```
 
-Open http://localhost:8000. The first start builds the images and loads the dataset; once built, the services start in about 20 s. http://localhost:8000/api/status reports whether the database, the tool server and the key are ready.
+Open http://localhost:8000. The first start downloads the base images (Postgres alone is about 700 MB), builds the app's images (about 70 s) and loads the dataset (about 20 s); later starts take about 20 s. http://localhost:8000/api/status reports whether the database, the tool server and the key are ready.
 
 In the page, press **Run** on the saved playlist question, or pick a dataset and type your own. The answer appears in a chat: ask a follow-up in the box at the bottom and the model sees the earlier questions and answers. **New chat** starts over, on any dataset. A run costs about ₹0.5 in model credits (see `docs/research/deepseek-on-sarvam.md`).
 
@@ -30,15 +32,15 @@ This runs every backend test, including the web page's logic tests, with no API 
 A demo with a scripted model runs the real app, tool server, rule check and data; only the model's replies are a fixed script built from the data. The page's header says "scripted demo (no real model)".
 
 ```bash
-docker compose run --rm -p 8010:8010 backend python demo/scripted.py --live
+docker compose run --rm -p 127.0.0.1:8010:8010 backend python demo/scripted.py --live
 ```
 
-It prints links on http://localhost:8010 to four runs: a playlist that passes the rule check, one that fails it (one artist twice), a comparison table, and a run still in progress. Ctrl-C stops it and removes its data.
+It prints links on http://localhost:8010 to six runs: a playlist that passes the rule check, one that fails it (one artist twice), a comparison table, a follow-up in the same chat, a run waiting for your answer about a column, and a run still in progress. Ctrl-C stops it and removes its data.
 
 To try the command-line client against it, start it without `--live` and with a name, then run the client from a second terminal:
 
 ```bash
-docker compose run --rm --name boom-demo -p 8010:8010 backend python demo/scripted.py
+docker compose run --rm --name boom-demo -p 127.0.0.1:8010:8010 backend python demo/scripted.py
 docker exec -e API_URL=http://localhost:8010 boom-demo run-question 2
 ```
 
@@ -67,6 +69,13 @@ docker compose exec db /admin/attach-dataset.sh myshop /datasets/myshop/dump.sql
 ```
 
 The name becomes the database `ds_<name>`. The command refuses a name that exists, loads everything in one transaction (a failed load leaves nothing behind), and gives the model's tools read access only, whatever the dump grants. Reload the page and the dataset is in the list. The model finds its tables and columns itself, so no code or schema file is needed. The files run as the database superuser, like any restore, so attach only dumps you trust.
+
+## If something goes wrong
+
+- **"Bind for 0.0.0.0:8000 failed: port is already allocated"**, or the same for 127.0.0.1: another program uses port 8000. Start with `APP_PORT=8080 docker compose up -d --build`, or put `APP_PORT=8080` in `.env`, and open http://localhost:8080.
+- **A run fails with "no Sarvam API key is configured" or "Sarvam rejected the API key"**: check `SARVAM_API_KEY` in `.env`, then `docker compose up -d` to restart with it. http://localhost:8000/api/status shows `api_key_configured` without showing the key.
+- **The page doesn't load right after starting**: on the first start the database loads the dataset before the backend starts; wait for `docker compose ps` to show all three services running.
+- **Start again from nothing**: `docker compose down -v` deletes the database volume, and with it all history, saved questions and attached datasets. The next `docker compose up` loads the bundled dataset again.
 
 ## How it works
 

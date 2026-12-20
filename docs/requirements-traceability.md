@@ -63,7 +63,7 @@ ID prefixes follow the brief's sections: **F** = the opening paragraphs, **B** =
 |---|---|---|---|---|---|---|
 | C1 | "You choose where the processing lives and what the two entry points share." | FR-020, Principle III | plan: the backend owns everything; UI and CLI are both HTTP clients | T025, T038 | Design-decisions doc, question 1 | Verified: all processing is in the backend; the page and the CLI are HTTP clients of it (T038). CLI runs appear in the page's History, and the page's in `list-runs` |
 | C2 | "Use Docker Compose for the backend." | FR-032 | plan structure, D1 | T006 | `docker-compose.yml` | Verified: all three services start with one command (Phase 2 checkpoint) |
-| C3 | "Once the documented prerequisites and SARVAM_API_KEY are in place, one command from a fresh clone should start the backend and make the client ready to open." | FR-032, SC-002 | quickstart, D1 | T050, T051 | Fresh-clone check | Planned |
+| C3 | "Once the documented prerequisites and SARVAM_API_KEY are in place, one command from a fresh clone should start the backend and make the client ready to open." | FR-032, SC-002 | quickstart, D1 | T050, T051 | Fresh-clone check | Verified with a fake key (T051, 2026-12-20): a fresh clone started with one command (`docker compose up -d --build`) and every README command worked; a real-key run by the user is left |
 
 ## What to submit, and the interview
 
@@ -106,7 +106,7 @@ Changes made after a requirement was found to be narrower than the brief.
 | Criterion | Status |
 |---|---|
 | SC-001 (9 of 10 playlist runs pass the rule check) | Partly measured: every real playlist run so far passed (5 of 5: e63f3978, 4b98305e, 30da85d9, 6c1455d6, b370b235); 10 runs were never made in a row |
-| SC-002 (fresh clone to first question in 10 minutes, README only) | Not yet: T051 |
+| SC-002 (fresh clone to first question in 10 minutes, README only) | Met with a fake key: a no-cache build in 68 s and a first start in 17 s, plus downloading the base images (T051) |
 | SC-003 (suite passes with no key, under 2 minutes) | Met, narrowly: 377 tests in 98 s on this laptop (2026-12-20) |
 | SC-004 (concurrency test) | Met: `test_concurrency.py`, 35 rounds (D35) |
 | SC-005 (duplicates and a retry make 1 run) | Met: `test_idempotency.py` |
