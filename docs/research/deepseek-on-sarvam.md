@@ -102,3 +102,7 @@ No call started after a restart was sent. The CLI exited 1 with the corrected me
 
 The first of these runs showed the page stuck on "connection lost, reconnecting…". A browser check against the fake server (`tests/serve_fake.py`, stopped and started again) found why. A bare EventSource reconnects every 3 s as it should, so the browser wasn't at fault. The page had two faults. A run's failure arrives as a server event named `error`, which EventSource also passes to `onerror`, so the page wrote "connection lost". Then `end` arrived and the page read the finished run once, while the server was going down; that read failed and nothing retried it. Fixed: `onerror` ignores events that carry data, and the final read is retried (once a second for 4 s, then less often). The run 4b165a57 page went from "loading the result" to the failure message on its own.
 
+## Phase 8 check, 2026-12-20: Pagila, a dataset the app wasn't built for
+
+Run 04c68b44: "Which 3 film categories earned the most rental revenue?" on the attached Pagila sample, after D61 cut its flags from 19 to 8. The first call was `ask_user_clarification` on `payment.amount` (options: US dollars, another currency, not sure). After "US dollars" was clicked, one query joined payment, rental, inventory, film_category and category, and the answer was a comparison table with units (USD, count). The totals match a direct query. 3 model calls, ₹0.14.
+
