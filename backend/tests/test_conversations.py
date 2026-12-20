@@ -63,7 +63,11 @@ async def test_a_question_without_a_conversation_starts_one(fresh_schema):
         c = listed[0]
         assert c["id"] == run["conversation_id"]
         assert c["title"] == FIRST["question"] and c["dataset"] == "music"
-        assert c["turns"] == 1 and c["last_status"] == "succeeded" and c["last_run_id"] == run["id"]
+        assert c["turns"] == 1 and c["last_activity"] == run["created_at"]
+        # The last turn as a run object, so History can show its headline or failure.
+        last = c["last_run"]
+        assert last["id"] == run["id"] and last["status"] == "succeeded" and last["origin"] == "web"
+        assert last["answer"]["headline"] == run["answer"]["headline"] and "events" not in last
 
 
 async def test_a_follow_up_is_the_next_turn_on_the_same_dataset(fresh_schema):

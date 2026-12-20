@@ -209,10 +209,14 @@ const TONE = { succeeded: "ok", succeeded_rule_failed: "error", failed: "error" 
 /** One line of the run history (T039): when, from where (web or cli), which question, the
  *  status, and the headline or a useful failure message. `timeZone` is for tests; the page
  *  shows the reader's local time. */
-export function historyRow(run, timeZone = undefined) {
+function localTime(iso, timeZone) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date(run.created_at)).map((p) => [p.type, p.value]));
+  }).formatToParts(new Date(iso)).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`;
+}
+
+export function historyRow(run, timeZone = undefined) {
   const headline = run.answer && run.answer.headline;
   let result;
   if (run.status === "failed") result = (run.failure && run.failure.message) || "failed";
@@ -224,11 +228,82 @@ export function historyRow(run, timeZone = undefined) {
   } else result = headline;
   return {
     id: run.id,
-    when: `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`,
+    when: localTime(run.created_at, timeZone),
     origin: run.origin,
     question: run.saved_question_id ? `saved question ${run.saved_question_id}` : "one-off question",
     status: run.status,
     result: shorten(result).short,
     tone: TONE[run.status] || "running",
+  };
+}
+
+// ------------------------------------------------------------ the chat thread (D62)
+
+const FINISHED = new Set(["succeeded", "succeeded_rule_failed", "failed"]);
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const HASH = new RegExp(`^#(c|run)=(${UUID})$`);
+
+/** `#c=<id>` opens a conversation; `#run=<id>` (older links, the CLI's links) opens the
+ *  run's conversation at that turn. Anything else is a new chat. */
+export function parseHash(hash) {
+  const m = HASH.exec(hash || "");
+  return m ? { kind: m[1] === "c" ? "conversation" : "run", id: m[2] } : null;
+}
+
+/** Whether the question box can send, and why not. The server refuses a new turn while
+ *  the last one is unfinished (409); the page says so before anyone tries. */
+export function composerState(conversation, { sending = false } = {}) {
+  const runs = (conversation && conversation.runs) || [];
+  const last = runs[runs.length - 1];
+  const newChat = !conversation;
+  if (sending) return { canSend: false, reason: "Sending…", newChat };
+  if (!last || FINISHED.has(last.status)) return { canSend: true, reason: null, newChat };
+  if (last.status === "needs_clarification") {
+    return { canSend: false, reason: "Answer the model's question above to continue.", newChat };
+  }
+  return { canSend: false, reason: "Wait for this answer before asking the next question.", newChat };
+}
+
+/** Enter sends, as in other chat apps; Shift+Enter is a new line. While an input method
+ *  is composing (Japanese, Chinese...), Enter confirms the characters, so it never sends. */
+export const sendsOnKey = (e) => e.key === "Enter" && !e.shiftKey && !e.isComposing;
+
+/** What to show when sending fails. A 409 means another tab (or a script) started a turn
+ *  in this conversation first, so the page reloads the thread to show it. */
+export function sendError(status, body = {}) {
+  return { message: body.message || `Could not send the question (HTTP ${status}).`, reload: status === 409 };
+}
+
+/** The text the Save form starts with: for a follow-up, the standalone version the model
+ *  wrote ("And last week?" means nothing saved on its own), for you to edit. */
+export function savePrefill(run) {
+  const standalone = run.answer && run.answer.standalone_question;
+  if (run.turn > 1 && typeof standalone === "string" && standalone.trim()) return standalone.trim();
+  return run.question;
+}
+
+/** Only a saved question's run is rule-checked (D62). Where the first turn had a rule,
+ *  its follow-ups say they weren't checked, so nobody reads them as checked answers. */
+export function ruleNote(conversation, run) {
+  const first = conversation.runs[0];
+  if (run.turn > 1 && first && first.rule) {
+    return "Follow-up: not rule-checked. Only a saved question's run is checked against its rule.";
+  }
+  return null;
+}
+
+export const turnLabel = (run, timeZone = undefined) =>
+  `Turn ${run.turn} · ${run.origin} · ${localTime(run.created_at, timeZone)}`;
+
+export const traceOpen = (run) => !FINISHED.has(run.status);
+
+/** One History line per conversation: when it last moved, its first question, how many
+ *  turns, and how the last turn ended (its headline or failure, as for single runs). */
+export function conversationRow(c, timeZone = undefined) {
+  const last = historyRow(c.last_run, timeZone);
+  return {
+    id: c.id, when: localTime(c.last_activity, timeZone), title: shorten(c.title).short,
+    turns: `${c.turns} turn${c.turns === 1 ? "" : "s"}`, dataset: c.dataset,
+    origin: last.origin, status: last.status, result: last.result, tone: last.tone,
   };
 }

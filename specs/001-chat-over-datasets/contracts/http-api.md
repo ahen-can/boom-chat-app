@@ -27,7 +27,7 @@ The full run: answer, rule_check, failure, and every event.
 
 ## Conversations (D62)
 ### `GET /api/conversations?limit=50`
-`{ conversations: [{id, dataset, title, created_at, turns, last_status, last_run_id, last_activity}] }`, newest activity (the last turn's creation) first. `title` is the first question.
+`{ conversations: [{id, dataset, title, created_at, turns, last_activity, last_run}] }`, newest activity (the last turn's creation) first. `title` is the first question; `last_run` is the last turn as a run object, without events, so History can show its headline or failure.
 
 ### `GET /api/conversations/{id}`
 `{id, dataset, title, created_at, runs: [run object + events]}`, turns in order. **404** `conversation_not_found`.

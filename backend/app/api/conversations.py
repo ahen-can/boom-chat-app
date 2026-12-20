@@ -1,7 +1,7 @@
 """Conversations: threads of runs on one dataset (D62, contracts/http-api.md).
 
   GET /api/conversations         newest activity first: title (the first question),
-                                 dataset, number of turns, the last turn's status and run
+                                 dataset, number of turns, and the last turn as a run object
   GET /api/conversations/{id}    the conversation and its turns in order, each with its trace
 
 New turns are made through POST /api/runs with conversation_id (api/runs.py).
@@ -21,12 +21,10 @@ from app.api.runs import _error, _public, router
 # For each conversation, its last turn (LATERAL: one lookup per conversation, using the
 # (conversation_id, turn) index). Ordered by that turn's creation time.
 _LIST_SQL = """
-SELECT c.id, c.dataset, c.title, c.created_at,
-       last.turn AS turns, last.status AS last_status, last.id AS last_run_id,
-       last.created_at AS last_activity
+SELECT c.id, c.dataset, c.title, c.created_at, to_jsonb(last) AS last_run
 FROM conversations c
 CROSS JOIN LATERAL (
-    SELECT r.id, r.turn, r.status, r.created_at FROM runs r
+    SELECT r.* FROM runs r
     WHERE r.conversation_id = c.id ORDER BY r.turn DESC LIMIT 1
 ) last
 ORDER BY last.created_at DESC, c.id
@@ -38,7 +36,11 @@ LIMIT %s
 async def list_conversations(request: Request, limit: int = Query(50, ge=1, le=500)) -> dict[str, Any]:
     async with request.app.state.ctx.pool.connection() as conn:
         rows = await (await conn.execute(_LIST_SQL, (limit,))).fetchall()
-    return jsonable_encoder({"conversations": rows})
+    out = []
+    for row in rows:
+        last = _public(row.pop("last_run"))
+        out.append({**row, "turns": last["turn"], "last_activity": last["created_at"], "last_run": last})
+    return jsonable_encoder({"conversations": out})
 
 
 @router.get("/conversations/{conversation_id}")

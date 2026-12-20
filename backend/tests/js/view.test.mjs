@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow,
-         READ_RETRY_MS, readRetryDelay, isLostConnection, datasetChoices }
+         READ_RETRY_MS, readRetryDelay, isLostConnection, datasetChoices,
+         parseHash, composerState, savePrefill, ruleNote, conversationRow, turnLabel, traceOpen, sendsOnKey,
+         sendError }
   from "../../app/static/view.js";
 
 const ev = (id, type, data) => ({ id: String(id), type, data });
@@ -310,4 +312,104 @@ test("the dataset menu offers only datasets that can be asked about (D60)", () =
   assert.deepEqual(datasetChoices(list), [
     { value: "music", label: "Listening history (bundled) (music)" },
     { value: "pagila", label: "DVD rental (Pagila sample) (pagila)" }]);
+});
+
+// ------------------------------------------------------------ the chat thread (D62, T061)
+
+const C = "0b7c6a2e-4d5f-4a1b-9c3d-2e1f0a9b8c7d";
+const R = "5e4d3c2b-1a09-4f8e-8d7c-6b5a49382716";
+const turnRun = (turn, status = "succeeded", extra = {}) => ({
+  id: `run-${turn}`, turn, status, question: `Question ${turn}?`, origin: "web", rule: null,
+  created_at: "2026-12-20T06:33:00Z", answer: status === "succeeded" ? { headline: `Answer ${turn}.` } : null, ...extra });
+const thread = (...runs) => ({ id: C, dataset: "music", title: "Question 1?", runs });
+
+test("the address names a conversation or a run; anything else opens a new chat", () => {
+  assert.deepEqual(parseHash(`#c=${C}`), { kind: "conversation", id: C });
+  assert.deepEqual(parseHash(`#run=${R}`), { kind: "run", id: R });
+  for (const h of ["", "#", "#c=nope", `#x=${C}`, `#c=${C}extra`]) assert.equal(parseHash(h), null, h);
+});
+
+test("a new chat can send and shows the dataset menu", () => {
+  assert.deepEqual(composerState(null), { canSend: true, reason: null, newChat: true });
+});
+
+test("the next question can be sent once the last turn has finished, however it ended", () => {
+  for (const status of ["succeeded", "succeeded_rule_failed", "failed"]) {
+    assert.deepEqual(composerState(thread(turnRun(1), turnRun(2, status))), { canSend: true, reason: null, newChat: false }, status);
+  }
+});
+
+test("while the last turn runs, sending waits, and says why", () => {
+  for (const status of ["queued", "running", "waiting_for_model"]) {
+    const s = composerState(thread(turnRun(1, status)));
+    assert.equal(s.canSend, false, status);
+    assert.match(s.reason, /Wait for this answer/);
+  }
+});
+
+test("while the model waits for your answer, sending waits for that instead", () => {
+  const s = composerState(thread(turnRun(1, "needs_clarification")));
+  assert.equal(s.canSend, false);
+  assert.match(s.reason, /Answer the model's question above/);
+});
+
+test("nothing can be sent while a question is on its way", () => {
+  assert.equal(composerState(null, { sending: true }).canSend, false);
+  assert.equal(composerState(thread(turnRun(1)), { sending: true }).canSend, false);
+});
+
+test("Enter sends, Shift+Enter makes a new line, and typing with an input method never sends", () => {
+  assert.equal(sendsOnKey({ key: "Enter" }), true);
+  assert.equal(sendsOnKey({ key: "Enter", shiftKey: true }), false);
+  assert.equal(sendsOnKey({ key: "Enter", isComposing: true }), false);
+  assert.equal(sendsOnKey({ key: "a" }), false);
+});
+
+test("a refused turn (409) says so and reloads the thread; other errors only say so", () => {
+  const busy = sendError(409, { error: "turn_in_progress", message: "Wait for the previous answer." });
+  assert.equal(busy.reload, true);
+  assert.match(busy.message, /Wait for the previous answer/);
+  assert.deepEqual(sendError(422, { message: "No dataset called x." }), { message: "No dataset called x.", reload: false });
+  assert.equal(sendError(500, {}).message, "Could not send the question (HTTP 500).");
+});
+
+test("Save on a follow-up offers its standalone question; on a first turn, the question as asked", () => {
+  assert.equal(savePrefill(turnRun(1)), "Question 1?");
+  assert.equal(savePrefill(turnRun(1, "succeeded", { answer: { headline: "x", standalone_question: "Reworded?" } })),
+               "Question 1?", "a first turn already stands alone: keep the words used");
+  const follow = turnRun(2, "succeeded", { answer: { headline: "x", standalone_question: "Who were my top artists last week?" } });
+  assert.equal(savePrefill(follow), "Who were my top artists last week?");
+  assert.equal(savePrefill(turnRun(2)), "Question 2?", "no standalone question: fall back to the words used");
+  assert.equal(savePrefill(turnRun(2, "succeeded", { answer: { headline: "x", standalone_question: "  " } })), "Question 2?");
+});
+
+test("follow-ups say they aren't rule-checked only where the first turn had a rule", () => {
+  const rule = { type: "playlist" };
+  const ruled = thread(turnRun(1, "succeeded", { rule }), turnRun(2));
+  assert.match(ruleNote(ruled, ruled.runs[1]), /not rule-checked/);
+  assert.equal(ruleNote(ruled, ruled.runs[0]), null, "the first turn has its own rule check");
+  const plain = thread(turnRun(1), turnRun(2));
+  assert.equal(ruleNote(plain, plain.runs[1]), null);
+});
+
+test("each turn is labelled with its number, origin and local time", () => {
+  assert.equal(turnLabel(turnRun(2, "succeeded", { origin: "cli" }), "UTC"), "Turn 2 · cli · 2026-12-20 06:33");
+});
+
+test("a turn's trace is open while it runs and folded once it has finished", () => {
+  for (const status of ["queued", "running", "waiting_for_model", "needs_clarification"]) assert.equal(traceOpen(turnRun(1, status)), true, status);
+  for (const status of ["succeeded", "succeeded_rule_failed", "failed"]) assert.equal(traceOpen(turnRun(1, status)), false, status);
+});
+
+test("a history row is a conversation: its first question, turns, and how the last turn ended", () => {
+  const last = { ...turnRun(3, "failed"), failure: { message: "The model ran out of steps." }, created_at: "2026-12-20T07:00:00Z" };
+  const row = conversationRow({ id: C, title: "Question 1?", dataset: "music", turns: 3, last_activity: "2026-12-20T07:00:00Z",
+                                last_run: last }, "UTC");
+  assert.deepEqual(row, { id: C, when: "2026-12-20 07:00", title: "Question 1?", turns: "3 turns", dataset: "music",
+                          origin: "web", status: "failed", result: "The model ran out of steps.", tone: "error" });
+  const one = conversationRow({ id: C, title: "x".repeat(300), dataset: "music", turns: 1, last_activity: last.created_at,
+                                last_run: turnRun(1) }, "UTC");
+  assert.equal(one.turns, "1 turn");
+  assert.ok(one.title.length <= SHORT_CHARS + 1 && one.title.endsWith("…"));
+  assert.equal(one.result, "Answer 1.");
 });

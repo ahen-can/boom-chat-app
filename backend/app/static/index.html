@@ -14,33 +14,37 @@
   </header>
 
   <main>
-    <section id="ask" aria-labelledby="ask-title">
-      <h2 id="ask-title">Ask</h2>
-      <form id="ask-form">
-        <label>Dataset <select id="dataset" required></select></label>
-        <label>Question <textarea id="question" rows="3" maxlength="2000" required
-          placeholder="How many tracks does each artist have?"></textarea></label>
-        <div class="buttons">
-          <button id="run" type="submit">Run</button>
-          <button id="save" type="button" class="secondary">Save question</button>
+    <section id="thread" aria-labelledby="thread-title">
+      <div class="thread-head">
+        <div>
+          <h2 id="thread-title">New chat</h2>
+          <p id="thread-meta" class="meta"></p>
         </div>
+        <button id="new-chat" type="button" class="secondary small">New chat</button>
+      </div>
+      <p id="empty" class="meta empty">Answers lead with the result, then the table or picks, then a trace of every query the model ran.</p>
+      <div id="turns" class="turns"></div>
+      <form id="composer" class="composer">
+        <label id="dataset-label">Dataset <select id="dataset" required></select></label>
+        <label for="question" class="visually-hidden">Question</label>
+        <textarea id="question" rows="2" maxlength="2000" required></textarea>
+        <div class="buttons">
+          <button id="send" type="submit">Send</button>
+          <button id="save" type="button" class="secondary">Save question</button>
+          <span id="composer-note" class="meta"></span>
+        </div>
+        <p id="send-error" class="bad" role="alert" hidden></p>
       </form>
-      <h3>Saved questions</h3>
-      <ul id="saved" class="saved"></ul>
-      <p id="ask-error" class="bad" role="alert" hidden></p>
-      <h3>History</h3>
-      <p class="meta">Every run, from this page or the command line, newest first. Open one to see its answer and trace.</p>
-      <ul id="history" class="history"></ul>
     </section>
 
-    <section id="result" aria-labelledby="result-title" hidden>
-      <h2 id="result-title">Answer</h2>
-      <p id="run-meta" class="meta"></p>
-      <p id="run-question" class="question"></p>
-      <div id="answer" aria-live="polite"></div>
-      <h2>Trace</h2>
-      <ol id="trace" class="trace"></ol>
-    </section>
+    <aside id="lists" aria-label="Saved questions and history">
+      <h3>Saved questions</h3>
+      <p class="meta">Running one starts a new chat, as the command line does.</p>
+      <ul id="saved" class="saved"></ul>
+      <h3>History</h3>
+      <p class="meta">Every chat, from this page or the command line, latest activity first.</p>
+      <ul id="history" class="history"></ul>
+    </aside>
   </main>
 
   <script type="module" src="app.js"></script>

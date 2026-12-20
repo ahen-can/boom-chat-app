@@ -15,7 +15,7 @@ docker compose up -d --build
 
 Open http://localhost:8000. The first start builds the images and loads the dataset; once built, the services start in about 20 s. http://localhost:8000/api/status reports whether the database, the tool server and the key are ready.
 
-In the page, press **Run** on the saved playlist question, or type your own. A run costs about ₹0.5 in model credits (see `docs/research/deepseek-on-sarvam.md`).
+In the page, press **Run** on the saved playlist question, or pick a dataset and type your own. The answer appears in a chat: ask a follow-up in the box at the bottom and the model sees the earlier questions and answers. **New chat** starts over, on any dataset. A run costs about ₹0.5 in model credits (see `docs/research/deepseek-on-sarvam.md`).
 
 ## Run the tests
 
@@ -44,7 +44,7 @@ docker exec -e API_URL=http://localhost:8010 boom-demo run-question 2
 
 ## Save, re-run, and the command line
 
-Save a question from the page with "Save question"; the saved list has a Run button for each, and the History list shows every run (from the page or the command line) with its time, status and headline or failure. The command-line client talks to the same backend, so it works with the page closed:
+Save a question from the page with "Save question": on a new chat it saves what you typed; under a follow-up's answer it starts from a version of the question that makes sense on its own, for you to edit. The saved list has a Run button for each, which starts a new chat. The History list shows every chat (from the page or the command line) with its first question, number of turns, and how the last turn ended. The command-line client talks to the same backend, so it works with the page closed:
 
 ```bash
 docker compose exec backend list-questions
@@ -76,7 +76,7 @@ web page ──HTTP──> backend ──> model (Sarvam)          at most 2 cal
                       └──MCP──> tool server ──> PostgreSQL (read-only user)
 ```
 
-- **One backend does all the work.** The page is only an HTTP client; a command-line client is coming (below).
+- **One backend does all the work.** The page and the command-line client are only HTTP clients of it.
 - **Runs happen in the background.** `POST /api/runs` answers straight away; the run is queued, waits for a free model slot if 2 are busy, and its trace streams to the page over Server-Sent Events.
 - **Retries are safe.** Each click sends an Idempotency-Key, and the database's unique constraint turns a resent request into the same run, never a second paid one.
 - **The data is read-only, enforced in code**: a SQL parser allows one SELECT only, queries run in read-only transactions as a user with SELECT permission only, with a 5 s timeout and 200 rows at most.
@@ -102,7 +102,9 @@ Asking you when a column's meaning is unclear is built too: the app flags column
 
 Restarts are handled: when the backend is told to stop, it ends the runs in progress at once, so no model call starts after the stop signal, and the page and the command line show what happened and whether a call may have been billed. Runs found unfinished at start-up (after a crash) end the same way, and queued runs start again. `docker compose restart backend` takes about 2 s.
 
-Attaching another dataset is built: the command above, the page and runs pick the new dataset up, and a test proves the rule check works on unfamiliar names. Next: tuning which columns are flagged as ambiguous on Pagila, and a real-model run on it. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Attaching another dataset is built: the command above, the page and runs pick the new dataset up, and a test proves the rule check works on unfamiliar names. A real-model run on Pagila asked one question (the currency of `payment.amount`) and answered correctly.
+
+Follow-up questions are built: each chat is a conversation of runs, a follow-up sees the last 10 turns' questions and answers (not their queries), only a saved question's run is checked against its rule, and the page refuses a new question while the last one is still running or waiting for your answer. Next: a real-model check of a 3-turn chat, then packaging for review. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 
 ## Where the docs are
 

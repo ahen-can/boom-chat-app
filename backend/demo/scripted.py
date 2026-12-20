@@ -14,7 +14,8 @@ then open the links it prints, on http://localhost:8010. Ctrl-C stops it. Runs i
 
   1. the playlist question, answered correctly: the rule check passes
   2. the playlist question, answered with one artist twice: the rule check fails
-  3. "Which device gets the most plays?": a comparison table
+  3. "Which device gets the most plays?": a comparison table, then a follow-up in the same
+     chat ("And for Asha?"), whose answer carries a standalone version of the question
   4. the playlist question again, paused: the model asks whether tracks.length is seconds
      or milliseconds. Answer it on the page and the run continues to its playlist.
   5. with --live, a run held mid-way, to show a run in progress
@@ -70,6 +71,9 @@ async def build_scripts() -> dict[str, list]:
         candidates = await (await conn.execute(CANDIDATES)).fetchall()
         devices = await (await conn.execute(
             "SELECT device, count(*) FROM plays GROUP BY device ORDER BY count(*) DESC, device")).fetchall()
+        asha_devices = await (await conn.execute(
+            "SELECT device, count(*) FROM plays WHERE listener_id = 1 GROUP BY device "
+            "ORDER BY count(*) DESC, device")).fetchall()
         top_recent = await (await conn.execute("""
             SELECT a.name, count(*) FROM plays p JOIN tracks t ON t.id = p.track_id JOIN artists a ON a.id = t.artist_id
              WHERE p.listener_id = 1 AND p.played_at >= now() - interval '2 days'
@@ -115,6 +119,16 @@ async def build_scripts() -> dict[str, list]:
             "table": {"columns": [{"label": "Device"}, {"label": "Plays", "unit": "count"}],
                       "rows": [[d or "unknown", n] for d, n in devices]}}),
     ]
+    asha_sql = ("SELECT p.device, count(*) FROM plays p JOIN listeners l ON l.id = p.listener_id "
+                "WHERE l.handle = 'asha_commutes' GROUP BY p.device ORDER BY count(*) DESC")
+    follow_up = [
+        tool_reply("run_query", {"dataset": "music", "sql": asha_sql}, note="Same count, for Asha only."),
+        tool_reply("submit_answer", {
+            "headline": f"Asha listens most on the {asha_devices[0][0]}.", "kind": "comparison",
+            "table": {"columns": [{"label": "Device"}, {"label": "Plays", "unit": "count"}],
+                      "rows": [[d or "unknown", n] for d, n in asha_devices]},
+            "standalone_question": "Which device does Asha (asha_commutes) play music on most?"}),
+    ]
     clarify = [
         tool_reply("ask_user_clarification", {
             "field": "tracks.length", "question": "Is tracks.length in seconds or milliseconds?",
@@ -137,7 +151,8 @@ async def build_scripts() -> dict[str, list]:
             "table": {"columns": [{"label": "Artist"}, {"label": "Plays", "unit": "count"}],
                       "rows": [[name, n] for name, n in top_recent]}}),
     ]
-    return {"playlist": playlist, "broken": broken, "comparison": comparison, "clarify": clarify,
+    return {"playlist": playlist, "broken": broken, "comparison": comparison, "follow_up": follow_up,
+            "clarify": clarify,
             "live": live, "recent": recent}
 
 
@@ -151,10 +166,14 @@ async def make_runs(client: httpx.AsyncClient, model: FakeModel, *, live: bool) 
         return run_id
 
     made = [("rule check passes", await run("/api/questions/1/runs", {"origin": "web"})),
-            ("rule check fails", await run("/api/questions/1/runs", {"origin": "web"})),
-            ("comparison", await run("/api/runs", {"question": "Which device gets the most plays?",
-                                                    "dataset": "music", "origin": "web"})),
-            ("asks the user", await run("/api/questions/1/runs", {"origin": "web"}))]
+            ("rule check fails", await run("/api/questions/1/runs", {"origin": "web"}))]
+    compared = await run("/api/runs", {"question": "Which device gets the most plays?", "dataset": "music",
+                                       "origin": "web"})
+    conversation = (await client.get(f"/api/runs/{compared}")).json()["conversation_id"]
+    made += [("comparison", compared),
+             ("follow-up", await run("/api/runs", {"question": "And for Asha?", "conversation_id": conversation,
+                                                   "origin": "web"})),
+             ("asks the user", await run("/api/questions/1/runs", {"origin": "web"}))]
     if live:
         model.hold = True
         made.append(("in progress", await run("/api/runs", {"question": "How many plays are there?",
@@ -171,7 +190,7 @@ async def main() -> None:
 
     scripts = await build_scripts()
     # The clarifying run's second reply waits in the queue until someone answers on the page.
-    queue = scripts["playlist"] + scripts["broken"] + scripts["comparison"] + scripts["clarify"]
+    queue = scripts["playlist"] + scripts["broken"] + scripts["comparison"] + scripts["follow_up"] + scripts["clarify"]
     # --live holds the next run, so question 2's answer for the CLI only fits without it.
     model = FakeModel(queue + (scripts["live"] if args.live else scripts["recent"]))
     schema = f"demo_{uuid.uuid4().hex[:8]}"

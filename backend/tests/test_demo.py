@@ -24,7 +24,7 @@ _spec.loader.exec_module(scripted)
 
 async def test_the_demo_runs_end_as_it_says(fresh_schema):
     s = await scripted.build_scripts()
-    model = FakeModel(s["playlist"] + s["broken"] + s["comparison"] + s["clarify"])
+    model = FakeModel(s["playlist"] + s["broken"] + s["comparison"] + s["follow_up"] + s["clarify"])
     async with running_app(model, schema=fresh_schema, tools="real") as (client, _):
         made = await scripted.make_runs(client, model, live=False)
         runs = {name: (await client.get(f"/api/runs/{run_id}")).json() for name, run_id in made}
@@ -39,3 +39,10 @@ async def test_the_demo_runs_end_as_it_says(fresh_schema):
     async with await psycopg.AsyncConnection.connect(os.environ["READER_DSN_TEMPLATE"].format(db="ds_music")) as conn:
         plays = (await (await conn.execute("SELECT count(*) FROM plays")).fetchone())[0]
     assert runs["comparison"]["status"] == "succeeded" and sum(r[1] for r in table["rows"]) == plays
+    # The follow-up (D62): the next turn of the same chat, counting Asha's plays only.
+    follow = runs["follow-up"]
+    assert follow["conversation_id"] == runs["comparison"]["conversation_id"] and follow["turn"] == 2
+    assert follow["answer"]["standalone_question"]
+    async with await psycopg.AsyncConnection.connect(os.environ["READER_DSN_TEMPLATE"].format(db="ds_music")) as conn:
+        asha = (await (await conn.execute("SELECT count(*) FROM plays WHERE listener_id = 1")).fetchone())[0]
+    assert sum(r[1] for r in follow["answer"]["table"]["rows"]) == asha

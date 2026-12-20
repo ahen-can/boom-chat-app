@@ -25,6 +25,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   font: 16px/1.55 var(--font); color: var(--ink); margin: 0; padding: 0 1.25rem 4rem;
   background:
@@ -53,14 +54,21 @@ h3 {
 .health strong { font-weight: 500; color: var(--ink); }
 .health a { color: var(--indigo); }
 
+/* The thread is first in the page (on top on a phone); on a wide screen it moves right. */
 main { display: grid; grid-template-columns: minmax(19rem, 1fr) 2fr; gap: 1.5rem; align-items: start; }
-@media (max-width: 52rem) { main { grid-template-columns: 1fr; } header { padding-top: 1.5rem; } }
-main > section {
+main > #thread { grid-column: 2; grid-row: 1; }
+main > #lists { grid-column: 1; grid-row: 1; }
+@media (max-width: 52rem) {
+  main { grid-template-columns: 1fr; } header { padding-top: 1.5rem; }
+  main > #thread, main > #lists { grid-column: 1; grid-row: auto; }
+}
+main > section, main > aside {
   min-width: 0;  /* lets long SQL wrap or scroll instead of widening the column */
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 1.4rem 1.5rem; box-shadow: 0 1px 2px rgba(20, 20, 20, .03), 0 8px 24px rgba(51, 51, 204, .04);
 }
-main > section > h2:not(:first-child) { margin-top: 1.75rem; }
+main > aside > h3:first-child { margin-top: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 label { display: block; margin-bottom: .9rem; font-weight: 500; font-size: .88rem; color: var(--ink-2); }
 select, textarea, input[type="text"] {
@@ -157,3 +165,36 @@ details summary { cursor: pointer; color: var(--indigo); font-size: .84rem; }
 }
 .clarify .headline { margin-top: .25rem; }
 .clarify label { margin-top: .75rem; }
+
+/* The chat thread (D62) */
+.thread-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.thread-head h2 { margin: 0; overflow-wrap: anywhere; }
+button.small { padding: .35rem 1rem; font-size: .88rem; }
+.empty { margin: 1rem 0; }
+.turns { margin-top: 1rem; }
+.turn { border-top: 1px solid var(--grey-200); padding: 1.1rem 0 .6rem; }
+.turn:first-child { border-top: 0; padding-top: .25rem; }
+.turn.focus { background: var(--indigo-50); box-shadow: 0 0 0 .6rem var(--indigo-50); border-radius: 2px; }
+.turn .you {
+  display: inline-block; max-width: 100%; margin: .35rem 0 .25rem; padding: .55rem .9rem; overflow-wrap: anywhere;
+  background: var(--indigo-100); color: var(--indigo-900); border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) 3px;
+}
+.turn .headline { margin: .6rem 0; }
+.turn .notes { color: var(--ink-2); font-size: .93rem; }
+.rule-note { color: var(--wait); }
+.trace-box { margin: .5rem 0; }
+.trace-box > summary { margin-bottom: .5rem; }
+.trace-box[open] > summary { margin-bottom: .75rem; }
+.save-box { margin: .5rem 0 .25rem; }
+.save-box textarea { margin-bottom: .5rem; }
+.table-wrap { overflow-x: auto; }
+.composer {
+  position: sticky; bottom: 0; margin: 1rem -1.5rem -1.4rem; padding: 1rem 1.5rem 1.2rem;
+  background: rgba(255, 255, 255, .96); border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius); backdrop-filter: blur(6px);
+}
+.composer textarea { margin: 0 0 .6rem; resize: vertical; }
+.composer label { margin-bottom: .6rem; }
+#composer-note { margin-left: .25rem; }
+.history a { font-weight: 500; overflow-wrap: anywhere; }
+.history .meta-line { display: block; color: var(--muted); font-size: .8rem; }
