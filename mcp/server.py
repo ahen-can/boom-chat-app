@@ -131,12 +131,15 @@ async def _database_for(dataset: str) -> str:
 
 
 _TABLES_SQL = """
-SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable
+SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, t.table_type
 FROM information_schema.columns c
 JOIN information_schema.tables t
   ON t.table_schema = c.table_schema AND t.table_name = c.table_name
 WHERE c.table_schema NOT IN ('pg_catalog', 'information_schema')
   AND t.table_type IN ('BASE TABLE', 'VIEW')
+  -- D61: leave out the pieces of a partitioned table; its parent holds all their rows.
+  AND NOT EXISTS (SELECT 1 FROM pg_class pc JOIN pg_namespace pn ON pn.oid = pc.relnamespace
+                  WHERE pn.nspname = c.table_schema AND pc.relname = c.table_name AND pc.relispartition)
   AND has_table_privilege(quote_ident(c.table_schema) || '.' || quote_ident(c.table_name), 'SELECT')
 ORDER BY c.table_schema, c.table_name, c.ordinal_position
 """
@@ -149,9 +152,10 @@ def _display_name(schema: str, table: str) -> str:
 async def _tables(conn: psycopg.AsyncConnection) -> dict[str, dict[str, Any]]:
     cur = await conn.execute(_TABLES_SQL)
     tables: dict[str, dict[str, Any]] = {}
-    for schema, table, column, dtype, nullable in await cur.fetchall():
+    for schema, table, column, dtype, nullable, ttype in await cur.fetchall():
         t = tables.setdefault(
-            _display_name(schema, table), {"schema": schema, "table": table, "columns": []}
+            _display_name(schema, table),
+            {"schema": schema, "table": table, "kind": "view" if ttype == "VIEW" else "table", "columns": []},
         )
         t["columns"].append({"name": column, "type": dtype, "nullable": nullable == "YES"})
     return tables
@@ -189,7 +193,9 @@ async def list_datasets() -> list[dict[str, str | None]]:
 
 @mcp.tool(annotations=READ_ONLY)
 async def list_tables(dataset: str) -> list[dict[str, Any]]:
-    """List a dataset's tables with their row counts, column names and column types.
+    """List a dataset's tables and views with their kind, row counts, column names and types.
+
+    The monthly (or other) pieces of a partitioned table are left out: query the table itself.
 
     Use describe_table next for sample values and foreign keys before writing a query.
     """
@@ -202,6 +208,7 @@ async def list_tables(dataset: str) -> list[dict[str, Any]]:
                 out.append(
                     {
                         "table": name,
+                        "kind": t["kind"],
                         "row_count": await _row_count(conn, t["schema"], t["table"]),
                         "columns": [{"name": c["name"], "type": c["type"]} for c in t["columns"]],
                     }

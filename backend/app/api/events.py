@@ -64,6 +64,7 @@ async def _start(run_id: uuid.UUID, request: Request,
 async def run_events(request: Request, start: tuple[uuid.UUID, int] = Depends(_start)) -> AsyncIterator[ServerSentEvent]:
     run_id, after = start
     pool = request.app.state.ctx.pool
+    last_pass = False
     while True:
         async with pool.connection() as conn:
             run: dict[str, Any] = await (await conn.execute(
@@ -78,7 +79,13 @@ async def run_events(request: Request, start: tuple[uuid.UUID, int] = Depends(_s
             yield ServerSentEvent(event="end", data={"status": run["status"]})
             return
         if request.app.state.stopping:
-            # The server is stopping (D59): close without `end`, so the page and the CLI
-            # reconnect to the next server and resume from the last id they saw.
-            return
+            # The server is stopping (D59). The runs were marked failed before the flag was
+            # set, but the status above may have been read just before that, so read once
+            # more: an interrupted run then gets its failure and `end`. A run that is still
+            # unfinished after that pass (queued) closes without `end`, so the page and the
+            # CLI reconnect to the next server and resume from the last id they saw.
+            if last_pass:
+                return
+            last_pass = True
+            continue
         await asyncio.sleep(POLL_SECONDS)

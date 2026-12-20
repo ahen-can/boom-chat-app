@@ -211,3 +211,12 @@ async def test_the_real_music_schema():
     first = int(line.split("e.g. ")[1].split(",")[0])
     assert first > 60_000  # hundreds of thousands: a hint that length is in milliseconds
     assert len(system_prompt("music", text)) < 12_000
+
+
+async def test_load_schema_keeps_each_tables_kind_from_list_tables():
+    """describe_table has no kind; the flags need it to skip views (D61)."""
+    from app.agent.prompts import load_schema
+    from fakes import FakeTools
+    tools = FakeTools({"list_tables": [{"table": "film", "kind": "table"}, {"table": "film_list", "kind": "view"}],
+                       "describe_table": lambda a: {"table": a["table"], "columns": []}})
+    assert [(t["table"], t["kind"]) for t in await load_schema(tools, "x")] == [("film", "table"), ("film_list", "view")]

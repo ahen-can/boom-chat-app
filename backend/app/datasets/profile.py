@@ -23,7 +23,8 @@ import re
 from typing import Any
 
 NUMERIC = ("smallint", "integer", "bigint", "numeric", "decimal", "real", "double precision")
-QUANTITY = {"length", "duration", "time", "size", "amount", "price", "weight"}
+# "dur" and "len": abbreviations found in a real schema (the own-dataset fixture, D61).
+QUANTITY = {"length", "duration", "time", "size", "amount", "price", "weight", "dur", "len"}
 UNITS = {"ms", "msec", "millis", "milliseconds", "s", "sec", "secs", "seconds", "min", "mins", "minutes",
          "h", "hr", "hours", "days", "bytes", "kb", "mb", "gb", "kg", "g", "lb", "cm", "m", "km",
          "inr", "usd", "eur", "cents", "paise", "pct", "percent"}
@@ -43,6 +44,8 @@ def ambiguous_fields(tables: list[dict[str, Any]]) -> list[dict[str, str]]:
     """[{field: "table.column", reason, kind: "unit" | "time"}] sorted by field."""
     flags = []
     for t in tables:
+        if t.get("kind") == "view":
+            continue  # a view repeats columns of its tables, which are flagged there (D61)
         cols = t.get("columns") or []
         times = [c["name"] for c in cols if str(c.get("type", "")).lower().startswith(_TIME_TYPES)]
         for c in cols:

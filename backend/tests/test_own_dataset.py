@@ -63,14 +63,24 @@ async def test_the_rule_check_passes_using_only_the_models_field_mapping(fresh_s
     assert listed[OWN]["ambiguous_fields"] is not None  # the profile was built from the real schema
 
 
-@pytest.mark.xfail(strict=True, reason="the flag rule matches whole words (length, duration, ...), so the "
-                                       "abbreviation `dur` is missed; pending the flag-rule decision (Phase 8)")
-async def test_an_abbreviated_quantity_column_is_flagged(fresh_schema):
+async def test_flags_cover_tables_once_not_their_views_or_monthly_pieces(fresh_schema):
+    """D61: `dur` is flagged (abbreviation); the view song_list repeats it and isn't; the
+    partitions of tips are hidden, so tips.amount is flagged once."""
     async with running_app(FakeModel(script(MAPPING)), schema=fresh_schema, tools="real") as (client, _):
         await ask(client, MAPPING)
         listed = {d["name"]: d for d in (await client.get("/api/datasets")).json()}
     flags = {f["field"]: f["kind"] for f in listed[OWN]["ambiguous_fields"]}
-    assert flags.get("song.dur") == "unit"
+    assert flags == {"song.dur": "unit", "tips.amount": "unit"}
+
+
+async def test_list_tables_marks_views_and_hides_partitions():
+    from app.agent.tools import McpTools
+    from app.config import load_settings
+    async with McpTools.connect(load_settings().mcp_url) as tools:
+        listed = {t["table"]: t for t in await tools.call("list_tables", {"dataset": OWN})}
+    assert set(listed) == {"fans", "performer", "song", "heard", "song_list", "tips"}
+    assert listed["song_list"]["kind"] == "view" and listed["tips"]["kind"] == "table"
+    assert listed["tips"]["row_count"] == 2  # the parent holds every row
 
 
 async def test_the_same_picks_fail_when_the_mapping_names_the_wrong_unit(fresh_schema):

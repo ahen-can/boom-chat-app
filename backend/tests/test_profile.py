@@ -42,9 +42,21 @@ def test_the_music_data_flags_length_and_the_two_play_timestamps():
     ("length", "text", False),             # not a number
     ("lengthy_notes", "integer", False),   # whole words only
     ("release_year", "integer", False),
+    ("dur", "integer", True),              # common abbreviations (D61)
+    ("song_len", "smallint", True),
+    ("dur_s", "integer", False),
+    ("durable", "integer", False),         # still whole words only
 ])
 def test_quantity_columns_without_a_unit(name, type_, flagged):
     assert bool(ambiguous_fields([table("t", ("id", "integer"), (name, type_))])) is flagged
+
+
+def test_views_are_not_flagged_because_they_repeat_table_columns():
+    """D61: Pagila's film_list repeats film.length; asking twice about one column is noise."""
+    view = {**table("film_list", ("length", "smallint"), ("a", "date"), ("b", "date")), "kind": "view"}
+    assert ambiguous_fields([view]) == []
+    assert [f["field"] for f in ambiguous_fields([{**view, "kind": "table"}])] == [
+        "film_list.a", "film_list.b", "film_list.length"]
 
 
 def test_one_timestamp_is_not_ambiguous_but_two_are():

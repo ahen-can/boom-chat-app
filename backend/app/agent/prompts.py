@@ -40,8 +40,9 @@ async def load_schema(tools: Any, dataset: str) -> list[dict[str, Any]]:
     """Every table of the dataset, described through the run's MCP session. Tool calls,
     not model calls: they cost nothing."""
     listed = await tools.call("list_tables", {"dataset": dataset})
-    names = sorted(t["table"] for t in listed)
-    return [await tools.call("describe_table", {"dataset": dataset, "table": n}) for n in names]
+    kinds = {t["table"]: t.get("kind", "table") for t in listed}  # describe_table has no kind (D61)
+    return [{**await tools.call("describe_table", {"dataset": dataset, "table": n}), "kind": kinds[n]}
+            for n in sorted(kinds)]
 
 
 def _ident(name: str) -> str:

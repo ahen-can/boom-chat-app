@@ -65,3 +65,23 @@ async def test_unknown_and_missing_datasets_are_refused_for_runs_and_saved_quest
             assert r.status_code == 422 and r.json()["error"] == "unknown_dataset", (dataset, r.text)
             r = await client.post("/api/questions", json={"text": "q", "dataset": dataset})
             assert r.status_code == 422 and r.json()["error"] == "unknown_dataset", (dataset, r.text)
+
+
+async def test_a_profile_with_stale_flags_is_rewritten_even_if_the_structure_is_the_same(fresh_schema):
+    """D61 changed the flag rules without changing any table, so the fingerprint alone
+    would keep the old flags forever."""
+    from psycopg.types.json import Jsonb
+    from app.agent.prompts import load_schema
+    from app.datasets.profile import fingerprint
+    mcp = FakeMcp()
+    tables = await load_schema(mcp, "music")
+    async with running_app(FakeModel([answer_reply()]), schema=fresh_schema, tools=mcp) as (client, app):
+        async with app.state.ctx.pool.connection() as conn:
+            await conn.execute("INSERT INTO dataset_profiles (dataset, fingerprint, profile) VALUES ('music', %s, %s)",
+                               (fingerprint(tables), Jsonb({"ambiguous_fields": [{"field": "old.flag", "kind": "unit",
+                                                                                   "reason": "stale"}]})))
+        r = await client.post("/api/runs", json={"question": "q", "dataset": "music", "origin": "web"},
+                              headers={"Idempotency-Key": str(uuid.uuid4())})
+        await wait_for_status(client, r.json()["id"])
+        listed = by_name((await client.get("/api/datasets")).json())
+    assert [f["field"] for f in listed["music"]["ambiguous_fields"]] == ["tracks.length"]

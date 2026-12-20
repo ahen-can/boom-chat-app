@@ -218,14 +218,16 @@ class Executor:
     # ------------------------------------------------------------------ database helpers
 
     async def _profile(self, dataset: str, tables: list, flags: list) -> dict[str, str]:
-        """Save the flags for GET /api/datasets (rewritten only when the structure changed),
+        """Save the flags for GET /api/datasets (rewritten when the structure or the flags
+        changed: a new flag rule changes the flags without changing any table, D61),
         and return the user's stored answers for this dataset: {field: meaning}."""
         async with self.pool.connection() as conn:
             await conn.execute(
                 "INSERT INTO dataset_profiles (dataset, fingerprint, profile) VALUES (%s, %s, %s) "
                 "ON CONFLICT (dataset) DO UPDATE SET fingerprint = EXCLUDED.fingerprint, "
                 "profile = EXCLUDED.profile, built_at = now() "
-                "WHERE dataset_profiles.fingerprint <> EXCLUDED.fingerprint",
+                "WHERE dataset_profiles.fingerprint <> EXCLUDED.fingerprint "
+                "OR dataset_profiles.profile <> EXCLUDED.profile",
                 (dataset, fingerprint(tables), Jsonb({"ambiguous_fields": flags})))
             rows = await (await conn.execute(
                 "SELECT field, meaning FROM clarifications WHERE dataset = %s", (dataset,))).fetchall()
