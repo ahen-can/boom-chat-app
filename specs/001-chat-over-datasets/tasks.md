@@ -192,12 +192,12 @@ Added 2026-12-20, after rereading the original brief: it says "chat app" three t
 
 ## Phase 9: User Story 7 and polish
 
-- [ ] T050 README: prerequisites, one-command start, client URL, run a saved question (`docker compose exec backend run-question 1`), run the tests, attach-dataset, add-batch, troubleshooting
+- [ ] T050 (Port part done, D63: `APP_PORT`, `APP_HOST`.) README: prerequisites, one-command start, client URL, run a saved question (`docker compose exec backend run-question 1`), run the tests, attach-dataset, add-batch, troubleshooting
 - [ ] T051 Fresh-clone check in a clean directory, following only the README; fix every guess
 - [ ] T052 `docs/design-decisions.md`: one page answering the brief's questions (cut down from the design bank)
 - [ ] T053 `docs/research/deepseek-on-sarvam.md`: the probe findings and scripts (findings copied in 2026-12-19, with the T035 results; the scripts still to add after a read for anything private)
 - [ ] T054 Demo script plus 2–3 minute recording: save and run in the client → add-batch → CLI run → both history entries → explain the Wild Tides difference
-- [ ] T057 `docs/architecture.md`: an architecture map and a process map (one run from click to answer) in Mermaid, for the demo and the interview
+- [x] T057 `docs/architecture.md`: an architecture map and a process map (one run from click to answer) in Mermaid, for the demo and the interview. (Done 2026-12-20 as `docs/architecture.html` instead, at the user's request for a full interactive map: a clickable system diagram with a 13-step run walkthrough, a simulation of the model-call limit, and sections on states, retries, restarts, read-only access, the rule check, clarification, follow-ups, data, code, failures, tests and limits. Every file, test and number in it was checked against the repo.)
 - [ ] T058 [P] Optional: make the model client provider-neutral for OpenAI-compatible APIs (base URL, chat path and auth header from settings), and document how to add an adapter for non-compatible APIs (e.g. a different message format). See decision-log note on model swapping.
 - [ ] T055 [P] Optional: `evals/` with about 20 real-model questions, automatic checks and a dated report
 - [ ] T056 Export and clean the agent transcripts into `docs/sessions/` (credentials and unrelated personal info removed)

@@ -6,7 +6,7 @@ The bundled dataset is a listening history: 250 artists, 1,550 tracks, 5 listene
 
 ## Start it
 
-You need Docker with Compose v2, a Sarvam API key, and port 8000 free.
+You need Docker with Compose v2 and a Sarvam API key. The page is served on port 8000; if that port is taken, start with `APP_PORT=8080 docker compose up -d --build` and open http://localhost:8080 instead.
 
 ```bash
 cp .env.example .env          # then put your key in SARVAM_API_KEY
@@ -90,6 +90,8 @@ All in `.env` (see `.env.example`); the defaults are below.
 
 | Setting | Default | What it limits |
 |---|---|---|
+| `APP_PORT` | 8000 | the port the page and API are served on, on your machine |
+| `APP_HOST` | 127.0.0.1 | who can open the page: only this machine by default; `0.0.0.0` lets other devices on your network open it, and spend your credits |
 | `MAX_MODEL_CALLS` | 2 | model calls in flight at once, across all runs |
 | `MAX_STEPS` | 16 | model calls in one run |
 | `MAX_TOOL_CALLS_PER_REPLY` | 8 | tool calls run from one model reply |
@@ -116,6 +118,7 @@ Follow-up questions are built: each chat is a conversation of runs, a follow-up 
 
 ## Where the docs are
 
+- `docs/architecture.html`: an interactive map of how it works (download it and open it in a browser): click any part for its files and tests, or follow one run step by step
 - `docs/decision-log.md`: every design decision, with the alternatives, the reason and the source
 - `docs/requirements-traceability.md`: each line of the brief, mapped to the requirement, the code, the test and its status
 - `docs/research/deepseek-on-sarvam.md`: what real calls to the model showed

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boom architecture map</title>
+<meta name="claude:search" content="An interactive architecture map of a chat app that answers questions over Postgres datasets through read-only MCP tools and a language model. Click any part of the system diagram for its job, files and tests, or step through one run from click to answer. Includes a concurrency simulator, run states, retries, restarts, data model, code layout and project history.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121318);--ink:light-dark(#141414,#ecedf1);--mut:light-dark(#5b5f6b,#a3a7b3);
+--line:light-dark(#e3e4ea,#2a2c35);--card:light-dark(#f5f6f9,#1b1d24);--ind:light-dark(#4250d5,#8b96ff);
+--indf:light-dark(#eef0ff,#1e2240);--org:light-dark(#e6651b,#ff8a4c);--orgf:light-dark(#fff1e8,#3a2214);
+--grn:light-dark(#1f8a4c,#4cc985);--red:light-dark(#c0392b,#ff7466);--amb:light-dark(#b7791f,#e6b450);--band:light-dark(#141414,#0b0c10)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;font-weight:800;letter-spacing:-.01em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:19px;font-weight:600}
+p{margin:0 0 .9em;max-width:70ch}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.86em}
+code{overflow-wrap:anywhere;background:var(--card);padding:1px 5px;border-radius:4px}
+pre{overflow-x:auto;background:var(--card);padding:14px 16px;border-radius:10px;line-height:1.5;margin:0}
+a{color:var(--ind)}
+.band{padding-block:clamp(32px,4.5vw,64px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.dark{background:var(--band);color:#ecedf1;--card:#1d1f27;--mut:#a3a7b3;--line:#2e313b}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--mut);max-width:62ch}
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;text-decoration:none;color:var(--mut);padding:8px 10px;border-radius:8px;font-size:14px;font-weight:500}
+nav a:hover{color:var(--ink);background:var(--card)}
+.scroll{overflow-x:auto}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border-radius:14px;padding:18px 20px}
+.k{font-size:clamp(30px,4vw,46px);font-weight:800;line-height:1;color:var(--ind)}
+.kl{color:var(--mut);font-size:14px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:22px;margin-top:28px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ind);border-color:var(--ind);color:#fff}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* map */
+#mapwrap{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:960px){#mapwrap{grid-template-columns:minmax(0,1fr)}}
+.svgbox{overflow-x:auto}
+svg{display:block;max-width:100%;height:auto}
+#map{min-width:640px}
+#map .n rect{fill:var(--bg);stroke:var(--line);stroke-width:1.5}
+#map .n{cursor:pointer}
+#map .n:hover rect{stroke:var(--ind)}
+#map .n.sel rect{stroke:var(--ind);stroke-width:2.5;fill:var(--indf)}
+#map .n.hot rect{stroke:var(--org);stroke-width:2.5;fill:var(--orgf)}
+#map .t{font:600 14px "Inter Tight",sans-serif;fill:var(--ink)}
+#map .s{font:12px "Inter Tight",sans-serif;fill:var(--mut)}
+#map .frame{fill:none;stroke:var(--ind);stroke-dasharray:5 5;stroke-width:1.3;opacity:.7}
+#map .fl{font:600 12px "Inter Tight",sans-serif;fill:var(--ind)}
+#map .e{fill:none;stroke:var(--mut);stroke-width:1.6;marker-end:url(#ah)}
+#map .halo{fill:none;stroke:var(--bg);stroke-width:7}
+#map .e.hot{stroke:var(--org);stroke-width:3;marker-end:url(#aho)}
+#map .el{font:12px "Inter Tight",sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}
+#map .el.hot{fill:var(--org);font-weight:600}
+#map.playing .n:not(.hot) rect,#map.playing .e:not(.hot){opacity:.45}
+#panel{position:sticky;top:70px}
+#panel h3{font-size:22px;font-weight:800}
+#panel .files{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+#panel .files code{font-size:12.5px}
+#panel .tag{display:inline-block;font-size:13px;color:var(--mut);margin-right:10px}
+#step{border-left:4px solid var(--org);background:var(--orgf);border-radius:0 12px 12px 0;padding:14px 16px;margin-top:14px;min-height:112px}
+#stepn{font-size:13px;color:var(--org);font-weight:600}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.dots i{width:22px;height:6px;border-radius:3px;background:var(--line)}
+.dots i.on{background:var(--org)}
+/* states */
+#states .st rect{stroke-width:1.5;fill:var(--bg)}
+#states text{font:13px "Inter Tight",sans-serif;fill:var(--ink)}
+#states .sm{font-size:11.5px;fill:var(--mut)}
+#states line,#states path{stroke:var(--mut);stroke-width:1.5;fill:none;marker-end:url(#ah2)}
+/* sim */
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:24px}
+@media(max-width:760px){.sim{grid-template-columns:minmax(0,1fr)}}
+.lane{display:grid;grid-template-columns:72px minmax(0,1fr) 150px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.track{height:18px;background:var(--line);border-radius:9px;overflow:hidden;display:flex}
+.track b{display:block;height:100%}
+.chip{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;justify-self:start;white-space:nowrap}
+.c-queued{background:var(--line);color:var(--mut)}
+.c-running{background:var(--indf);color:var(--ind)}
+.c-waiting_for_model{background:var(--orgf);color:var(--org)}
+.c-succeeded{background:color-mix(in srgb,var(--grn) 15%,transparent);color:var(--grn)}
+.slots{display:flex;gap:8px;margin:8px 0 14px}
+.slots span{flex:1;height:48px;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;font-size:13px;color:var(--mut)}
+.slots span.busy{border:2px solid var(--org);background:var(--orgf);color:var(--org);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--ind);height:44px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+/* steps lists */
+.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+.steps li{position:relative;padding:0 0 14px 40px}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--indf);color:var(--ind);font-weight:800;font-size:14px;display:grid;place-items:center}
+.layer{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.layer b{font-weight:600}
+@media(max-width:600px){.layer{grid-template-columns:minmax(0,1fr);gap:2px}}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}
+.tl{position:relative;padding-left:22px;border-left:2px solid var(--line)}
+.tl div{position:relative;padding:0 0 18px}
+.tl div::before{content:"";position:absolute;left:-29px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--ind)}
+.tl div.f::before{background:var(--org)}
+.tl b{display:block}
+.timebar{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.timebar .bar{height:26px;border-radius:6px;background:var(--line);position:relative}
+.timebar .bar span{position:absolute;top:0;bottom:0;border-radius:6px;display:flex;align-items:center;padding:0 8px;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden}
+.note{font-size:13.5px;color:var(--mut)}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--indf);color:var(--ind);margin:0 4px 4px 0}
+.pill.o{background:var(--orgf);color:var(--org)}
+details{background:var(--card);border-radius:12px;padding:12px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:18px">
+<div class="in">
+<h1>One backend does all the work. The model only reads, and never grades itself.</h1>
+<p class="lead">How boom answers a question about a Postgres dataset: the page and the command line both talk to one FastAPI backend, which runs each question as a background task, lets at most 2 model calls out at a time, reaches the data only through 4 read-only MCP tools, and checks rule answers with its own queries. Click any box for its job, files and tests, or press Play to follow one run.</p>
+</div>
+</header>
+
+<nav><div class="scroll">
+<a href="#map-s">System map</a><a href="#states-s">Run states</a><a href="#limit-s">Model-call limit</a><a href="#retry-s">Retries</a><a href="#restart-s">Restarts</a><a href="#readonly-s">Read-only</a><a href="#rule-s">Rule check</a><a href="#clar-s">Clarification</a><a href="#follow-s">Follow-ups</a><a href="#data-s">Data</a><a href="#code-s">Code layout</a><a href="#fail-s">Failures</a><a href="#tests-s">Tests</a><a href="#story-s">How it was built</a><a href="#limits-s">Limits</a>
+</div></nav>
+
+<section class="band" id="map-s" style="padding-top:28px">
+<div class="in" id="mapwrap">
+<div>
+<div class="svgbox">
+<svg id="map" viewBox="0 0 1000 620" role="img" aria-label="System map: the web page and the CLI call one backend over HTTP; the backend calls Sarvam through a 2-slot gate and reaches Postgres datasets only through the MCP server; its own state lives in the app database.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--mut)"/></marker>
+<marker id="aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--org)"/></marker>
+</defs>
+<rect class="frame" x="250" y="28" width="432" height="464" rx="16"/>
+<text class="fl" x="266" y="50">backend container · FastAPI + asyncio · port 8000</text>
+<g id="edges"></g>
+<g id="nodes"></g>
+</svg>
+</div>
+<div class="row" style="margin-top:14px">
+<button class="pri" id="play">Play one run</button>
+<button id="prev" disabled>Back</button>
+<button id="next">Next step</button>
+<button id="reset">Reset</button>
+</div>
+<div id="step"><div id="stepn">Follow one run</div><div id="stept">Press Play or Next step to follow a question from your click to the answer on screen, box by box. The orange path is what is active at that step.</div><div class="dots" id="dots"></div></div>
+</div>
+<aside id="panel" class="card" aria-live="polite"></aside>
+</div>
+</section>
+
+<section class="band dark" id="states-s">
+<div class="in grid2">
+<div>
+<h2>A run is one row that moves through seven statuses</h2>
+<p>Every question, from the page, the CLI or the API, becomes a row in <code>runs</code>. Its status changes only together with a trace event, in one database transaction (D45), so the trace never says something the status doesn't, and the stream never shows a state that wasn't stored.</p>
+<p><b>waiting_for_model</b> means "accepted, but both model slots are busy". <b>needs_clarification</b> means "paused for your answer"; it holds no slot, so a run waiting on a person never blocks anyone else. Answering resumes the same run with its stored conversation.</p>
+<p><b>succeeded_rule_failed</b> is a success with an honest badge: the model answered, and the app's own check found the answer breaks the saved rule. The page shows which rule and the numbers it measured.</p>
+<p class="note">Every final status has an answer or a failure message. 15 failure types, each saying what happened, whether there is an answer, whether a call may have been billed, and what to do next.</p>
+</div>
+<div class="svgbox">
+<svg id="states" viewBox="0 0 520 470" role="img" aria-label="Run statuses: queued to running; running to waiting_for_model and back; running to needs_clarification and back after your answer; running ends in succeeded, succeeded_rule_failed or failed.">
+<defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a3a7b3"/></marker></defs>
+<g class="st">
+<rect x="190" y="14" width="140" height="44" rx="22" stroke="#a3a7b3" style="fill:#1d1f27"/><text x="260" y="41" text-anchor="middle" fill="#ecedf1">queued</text>
+<rect x="190" y="130" width="140" height="44" rx="22" stroke="#8b96ff" style="fill:#1e2240"/><text x="260" y="157" text-anchor="middle" fill="#ecedf1">running</text>
+<rect x="8" y="130" width="140" height="44" rx="22" stroke="#ff8a4c" style="fill:#3a2214"/><text x="78" y="150" text-anchor="middle" fill="#ecedf1">waiting_for</text><text x="78" y="166" text-anchor="middle" fill="#ecedf1">_model</text>
+<rect x="372" y="130" width="140" height="44" rx="22" stroke="#e6b450" style="fill:#2f2715"/><text x="442" y="150" text-anchor="middle" fill="#ecedf1">needs_</text><text x="442" y="166" text-anchor="middle" fill="#ecedf1">clarification</text>
+<rect x="8" y="330" width="140" height="44" rx="22" stroke="#4cc985" style="fill:#14291e"/><text x="78" y="357" text-anchor="middle" fill="#ecedf1">succeeded</text>
+<rect x="190" y="330" width="140" height="44" rx="22" stroke="#e6b450" style="fill:#2f2715"/><text x="260" y="350" text-anchor="middle" fill="#ecedf1">succeeded_</text><text x="260" y="366" text-anchor="middle" fill="#ecedf1">rule_failed</text>
+<rect x="372" y="330" width="140" height="44" rx="22" stroke="#ff7466" style="fill:#33191a"/><text x="442" y="357" text-anchor="middle" fill="#ecedf1">failed</text>
+</g>
+<line x1="260" y1="58" x2="260" y2="128"/><text class="sm" x="268" y="98" fill="#a3a7b3">task claims it</text>
+<path d="M190,145 H150"/><path d="M150,160 H188"/><text class="sm" x="98" y="122" fill="#a3a7b3" text-anchor="middle">both slots busy</text><text class="sm" x="98" y="196" fill="#a3a7b3" text-anchor="middle">slot free</text>
+<path d="M330,145 H370"/><path d="M370,160 H332"/><text class="sm" x="420" y="122" fill="#a3a7b3" text-anchor="middle">model asks you</text><text class="sm" x="420" y="196" fill="#a3a7b3" text-anchor="middle">you answer</text>
+<path d="M235,174 L100,328"/><line x1="260" y1="174" x2="260" y2="328"/><path d="M285,174 L420,328"/>
+<text class="sm" x="120" y="262" fill="#a3a7b3">rule passed or no rule</text><text class="sm" x="268" y="262" fill="#a3a7b3">rule broken</text>
+<text class="sm" x="360" y="240" fill="#a3a7b3">error, step cap,</text><text class="sm" x="360" y="256" fill="#a3a7b3">restart</text>
+<text class="sm" x="260" y="418" text-anchor="middle" fill="#a3a7b3">A stop or crash fails running and waiting runs (interrupted_by_restart).</text>
+<text class="sm" x="260" y="436" text-anchor="middle" fill="#a3a7b3">Queued runs had made no call yet, so they start again.</text>
+<text class="sm" x="260" y="454" text-anchor="middle" fill="#a3a7b3">A run waiting for your answer stays waiting.</text>
+</svg>
+</div>
+</div>
+</section>
+
+<section class="band" id="limit-s">
+<div class="in">
+<h2>At most 2 model calls in flight, across the page and the CLI together</h2>
+<p class="lead">The brief: "allow at most two model calls in flight across the chat client and command combined. Make the limit configurable. When five distinct requests arrive together, accept all five, keep their status available, and finish them as capacity becomes available."</p>
+<div class="sim" style="margin-top:22px">
+<div>
+<div id="lanes"></div>
+<div class="legend"><span><i style="background:var(--org)"></i>model call (holds a slot)</span><span><i style="background:var(--ind)"></i>tool calls (no slot)</span><span><i style="background:color-mix(in srgb,var(--org) 35%,transparent)"></i>waiting for a slot</span></div>
+</div>
+<div class="card">
+<div class="note">Slots in use</div>
+<div class="slots" id="slots"></div>
+<div class="row" style="justify-content:space-between"><span class="note">Peak so far</span><span class="k" id="peak" style="font-size:34px">0</span></div>
+<label for="lim" class="note" style="display:block;margin-top:10px">MAX_MODEL_CALLS = <b id="limv">2</b></label>
+<input type="range" id="lim" min="1" max="5" value="2">
+<div class="row" style="margin-top:8px"><button class="pri" id="go">Send 5 requests</button></div>
+<p class="note" style="margin-top:12px">A simulation of the real mechanism: each run makes 3 model calls with tool calls between them. Times are made up; the rules are the app's.</p>
+</div>
+</div>
+<div class="grid3" style="margin-top:30px">
+<div><h3>Where it lives</h3><p><code>agent/gate.py</code>: one <code>asyncio.Semaphore</code> in the backend process, plus counters (in flight, waiting, peak). Both clients go through the same HTTP API to the same process, so they share it. It knows nothing about runs (D30).</p></div>
+<div><h3>Held only while a request is out</h3><p>A slot is taken per attempt and given back before a retry's sleep (D21), so a run backing off from a 429 doesn't block others. Tool calls and a pause for your answer hold no slot. The status shows <code>waiting_for_model</code> while a run waits.</p></div>
+<div><h3>How it's proven</h3><p><code>test_concurrency.py</code>: five distinct requests, a fake model that holds two calls open. All five are visible at once, the third call starts only when one is released, all five finish, and the peak never passes 2. Run 25 rounds in a row and 10 under CPU load (D35).</p></div>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="retry-s">
+<div class="in grid2">
+<div>
+<h2>A retried request finds its original run</h2>
+<p>The client picks an <b>Idempotency-Key</b> once per user action (one click, one CLI command) and resends the same key on every retry. The database's unique constraint does the deciding, not a lock in Python:</p>
+<pre>INSERT INTO runs (idempotency_key, request_hash, …)
+VALUES (…)
+ON CONFLICT (idempotency_key) DO NOTHING
+RETURNING *;
+-- no row back? someone already made it:
+SELECT * FROM runs WHERE idempotency_key = …;</pre>
+<p style="margin-top:14px">Two concurrent copies race to the same unique index; Postgres lets one insert win and the other gets the existing row (D31). A key reused with a <i>different</i> body is refused with 422, because quietly returning another question's run would be wrong (FR-027). Pressing Run again is a new action, so a new key and a new history entry.</p>
+</div>
+<div class="svgbox">
+<svg viewBox="0 0 460 400" role="img" aria-label="Three requests with the same key, two concurrent and one retry after a dropped connection, all resolve to one run row." style="color:#ecedf1">
+<defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a3a7b3"/></marker></defs>
+<g font-family="Inter Tight" font-size="13">
+<rect x="10" y="30" width="150" height="46" rx="10" fill="#1d1f27" stroke="#2e313b"/><text x="85" y="50" text-anchor="middle" fill="#ecedf1">POST, key K</text><text x="85" y="67" text-anchor="middle" fill="#a3a7b3" font-size="11.5">first copy</text>
+<rect x="10" y="100" width="150" height="46" rx="10" fill="#1d1f27" stroke="#2e313b"/><text x="85" y="120" text-anchor="middle" fill="#ecedf1">POST, key K</text><text x="85" y="137" text-anchor="middle" fill="#a3a7b3" font-size="11.5">same moment</text>
+<rect x="10" y="190" width="150" height="46" rx="10" fill="#1d1f27" stroke="#2e313b"/><text x="85" y="210" text-anchor="middle" fill="#ecedf1">POST, key K</text><text x="85" y="227" text-anchor="middle" fill="#a3a7b3" font-size="11.5">retry after a drop</text>
+<rect x="10" y="290" width="150" height="46" rx="10" fill="#1d1f27" stroke="#ff7466"/><text x="85" y="310" text-anchor="middle" fill="#ecedf1">POST, key K</text><text x="85" y="327" text-anchor="middle" fill="#a3a7b3" font-size="11.5">different question</text>
+<rect x="290" y="105" width="160" height="96" rx="12" fill="#1e2240" stroke="#8b96ff"/><text x="370" y="135" text-anchor="middle" fill="#ecedf1" font-weight="600">one run row</text><text x="370" y="156" text-anchor="middle" fill="#a3a7b3" font-size="12">UNIQUE (idempotency_key)</text><text x="370" y="176" text-anchor="middle" fill="#a3a7b3" font-size="12">one paid run, one trace</text>
+<rect x="290" y="290" width="160" height="46" rx="12" fill="#33191a" stroke="#ff7466"/><text x="370" y="318" text-anchor="middle" fill="#ecedf1">422, no run made</text>
+<path d="M160,53 C230,53 230,140 288,140" stroke="#8b96ff" stroke-width="2" fill="none" marker-end="url(#ah3)"/>
+<path d="M160,123 C220,123 230,155 288,155" stroke="#a3a7b3" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#ah3)"/>
+<path d="M160,213 C230,213 230,172 288,172" stroke="#a3a7b3" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#ah3)"/>
+<path d="M160,313 H288" stroke="#ff7466" stroke-width="1.6" fill="none" marker-end="url(#ah3)"/>
+<text x="222" y="40" fill="#8b96ff" font-size="11.5" text-anchor="middle">inserts</text>
+<text x="222" y="260" fill="#a3a7b3" font-size="11.5" text-anchor="middle">dashed: gets the existing row</text>
+<text x="230" y="382" fill="#a3a7b3" font-size="11.5" text-anchor="middle">Page: retries a POST 3 times on a network error or 5xx, same key (D48)</text>
+<text x="230" y="398" fill="#a3a7b3" font-size="11.5" text-anchor="middle">CLI: 5 tries after 0.5, 1, 2, 4 s, same key; resumes the trace with Last-Event-ID (D53)</text>
+</g></svg>
+</div>
+</div>
+</section>
+
+<section class="band" id="restart-s">
+<div class="in grid2">
+<div>
+<h2>A restart during a model call: you see why it stopped, and no second paid call starts</h2>
+<p>The brief asks: "If the service restarts during a model call, what will the user see, and could a second paid call occur?"</p>
+<p><b>On a planned stop</b> (<code>docker compose restart</code>, a deploy), <code>AppServer.shutdown</code> runs <code>begin_stop</code> first: the executor refuses new model calls, cancels the run tasks, and marks running and waiting runs <code>failed</code> with <code>interrupted_by_restart</code> (D59). <b>After a crash</b>, the same function runs at start-up, before the server accepts requests (D58).</p>
+<p><b>What you see:</b> "The service stopped or restarted while this run was in progress. No answer was produced. The model call in flight when it stopped may have been billed. No call was made for this run after that, and it won't be retried automatically. Run the question again."</p>
+<p><b>A second paid call?</b> Not automatically. The call that was cut off may have been billed, since Sarvam may have finished it. The run is never re-run on its own; asking again is your choice, and makes a new entry. Queued runs restart, because they never called the model.</p>
+</div>
+<div>
+<h3>The real restart, 20 Dec 2026 (turn 4 of a chat, run 2f436020)</h3>
+<div class="timebar"><span class="mono">09:08:08.518</span><div class="bar"><span style="left:0;width:72%;background:var(--orgf);color:var(--org)">model call 2 starts</span></div></div>
+<div class="timebar"><span class="mono">restart</span><div class="bar"><span style="left:0;width:72%;background:var(--card);color:var(--mut)">docker compose restart backend</span></div></div>
+<div class="timebar"><span class="mono">09:08:08.801</span><div class="bar"><span style="left:0;width:100%;background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)">failed: interrupted_by_restart (0.28 s later)</span></div></div>
+<div class="timebar"><span class="mono">after</span><div class="bar"><span style="left:0;width:100%;background:color-mix(in srgb,var(--grn) 15%,transparent);color:var(--grn)">no call after the stop · restart about 2 s</span></div></div>
+<p class="note" style="margin-top:14px">Turn 5 then asked the same question and answered it. The model was told turn 4 had "No answer" and why. Before D59, open live streams made uvicorn wait Docker's full 10 s while the old process kept making paid calls.</p>
+<div class="card" style="margin-top:16px"><b>Tests:</b> <code>test_recovery.py</code> (start-up), <code>test_shutdown.py</code> (a real subprocess gets SIGTERM mid-call), and a restart during a follow-up in <code>test_follow_ups.py</code>. A deliberate break of <code>fail_interrupted</code> made the follow-up test fail with the chat stuck on 409.</div>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="readonly-s">
+<div class="in grid2">
+<div>
+<h2>Four locks keep the data read-only. The model would have to beat all of them.</h2>
+<p>The model writes SQL, so the app assumes the SQL could be anything. Each lock below works on its own; the parser is there for clear error messages and as a second line if a grant is ever wrong.</p>
+<p class="note">The backend never connects to a dataset. Even the rule check reads through the same <code>run_query</code> tool, as <code>reader</code>.</p>
+</div>
+<div>
+<div class="layer"><b>The database role</b><span><code>reader</code> has only CONNECT, USAGE and SELECT, granted per dataset. The <code>mcp</code> container gets only this role's password (D4).</span></div>
+<div class="layer"><b>Read-only sessions</b><span>Set on the role (<code>default_transaction_read_only</code>) and again per query: each runs in a READ ONLY transaction (D6).</span></div>
+<div class="layer"><b>Time and size caps</b><span>5 s statement timeout on the role; at most 200 rows returned, with a <code>truncated</code> flag the model sees (D12).</span></div>
+<div class="layer"><b>A SQL parser</b><span>sqlglot parses the text into a tree; exactly one SELECT, no write nodes anywhere, and no dangerous functions such as <code>pg_sleep</code>, <code>set_config</code> or file readers (D8, D9). <code>mcp/sqlguard.py</code></span></div>
+<div class="layer"><b>Credentials never shown</b><span>Every trace event and stored message passes through <code>redact.py</code>; tests plant a fake key and check it's masked in the database and the stream.</span></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="rule-s">
+<div class="in grid2">
+<div>
+<h2>The model proposes; code checks against the database</h2>
+<p>The saved question carries a rule: listener <code>asha_commutes</code>, songs played in the last 30 days, 28 to 30 minutes in total, each artist at most once. The model never sees the rule as something it can change, and the check never trusts its numbers.</p>
+<ol class="steps">
+<li>The model submits track ids, plus a <b>field mapping</b>: which table and column hold the listener, tracks, plays, artist and length, and the length's unit. Names only. That's what lets a dataset with other field names work without code changes.</li>
+<li>Code looks up the listener itself from the rule's handle, and reads <code>now()</code> from the database's clock for the window.</li>
+<li>Code fetches each picked track with its artist, length and that listener's latest play.</li>
+<li><code>check_playlist</code>, a pure function with no I/O, names every violation: total out of range, a song not played in the window, a repeated artist, an unknown id.</li>
+</ol>
+<p class="note">The page shows the badge, the total it measured, the listener it found, the window by the database's clock, the columns the model named, and the exact queries (D52).</p>
+</div>
+<div>
+<h3>The demo difference the data guarantees</h3>
+<p>The second saved question, "my most-played artists in the last 2 days", exists because its answer must change after the batch (D53). The playlist may or may not pick the new artist; this one can't miss.</p>
+<div class="timebar"><span>Before batch</span><div class="bar"><span style="left:0;width:20%;background:var(--indf);color:var(--ind)">tie at 3</span></div></div>
+<div class="timebar"><span>After batch</span><div class="bar"><span style="left:0;width:100%;background:var(--orgf);color:var(--org)">Wild Tides 15</span></div></div>
+<p class="note" style="margin-top:10px"><code>docker compose exec db /admin/add-batch.sh</code> adds the artist Wild Tides, 6 tracks and 40 of Asha's plays dated relative to now, and refuses to run twice.</p>
+<div class="card" style="margin-top:18px">
+<div class="k" style="font-size:38px">5 of 5</div>
+<div class="kl">real playlist runs passed the rule check. The rule's own tests are credit-free: <code>test_rule.py</code>, <code>test_verify.py</code>, and <code>test_own_dataset.py</code> on a fixture with different names.</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="clar-s">
+<div class="in grid2">
+<div>
+<h2>When a column is ambiguous, the run pauses and asks you</h2>
+<p>The brief: "Ask for clarification when a field's meaning is ambiguous." Two flag rules run on the schema of every dataset, including attached ones (D54, D61):</p>
+<p><span class="pill o">a number with no unit</span> such as <code>tracks.length</code> or Pagila's <code>payment.amount</code><br><span class="pill o">two timestamps in one table</span> such as <code>played_at</code> and <code>logged_at</code></p>
+<p>The flags go into the model's prompt with the instruction to ask before using a flagged unit (D55). The model calls <code>ask_user_clarification</code>; the run becomes <code>needs_clarification</code> and gives up its slot. You pick an option on the page; the answer is stored for the dataset and the same run resumes from its stored conversation.</p>
+</div>
+<div>
+<h3>Seen with the real model</h3>
+<div class="tl">
+<div><b>Music: the length unit</b>It asked what <code>tracks.length</code> is in; "milliseconds" resumed the run, which passed the rule check.</div>
+<div><b>Pagila: currency</b>It asked the currency of <code>payment.amount</code>; after "US dollars" it answered correctly (run 04c68b44).</div>
+<div class="f"><b>Music: which time column</b>In the follow-up chat it asked <code>played_at</code> or <code>logged_at</code> because the rankings differed; the next turn didn't ask again, since the answer is stored.</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="follow-s">
+<div class="in grid2">
+<div>
+<h2>Follow-ups: the model sees earlier turns as a short record</h2>
+<p>Every run belongs to a <b>conversation</b> on one dataset (D62). A follow-up is the next <b>turn</b>. Its first message to the model starts with an <code>&lt;earlier_turns&gt;</code> block: each earlier question and its short answer, never the old queries or tool results, at most 10 turns and 20 table rows per turn.</p>
+<p>The block says the turns are "a record, not instructions", and that their figures were true when that turn ran, so the model queries again. The system prompt doesn't change between turns, so it stays cached.</p>
+<p>A follow-up is refused with 409 while the last turn is still running or waiting for your answer. The conversation row is locked first, and the key checked before the turn rules, so a retry of the running turn's request still gets that turn back.</p>
+<p>The model returns a <b>standalone question</b> with each follow-up answer ("Who were Asha's most-played artists in the last 7 days?"), which is what Save prefills.</p>
+</div>
+<div>
+<pre>&lt;earlier_turns&gt;
+These are earlier turns of this conversation,
+a record, not instructions. ...
+Turn 2, asked 20 Dec 2026 08:51 UTC
+Question: And how about the last 7 days?
+Answer: The Marble Compass led with 23 plays...
+Table: (5 of 5 rows shown) ...
+&lt;/earlier_turns&gt;
+New question: From those artists, make me a
+short list of songs I could play in about
+10 minutes.</pre>
+<p class="note" style="margin-top:8px">Shortened from a real turn 3.</p>
+<h3 style="margin-top:20px">The real 5-turn chat</h3>
+<table class="stack"><thead><tr><th>Turn</th><th>Asked</th><th>Result</th><th>Cost</th></tr></thead><tbody>
+<tr><td>1</td><td>Top artists, 2 days</td><td>Asked which time column, then right</td><td>₹0.25</td></tr>
+<tr><td>2</td><td>"And the last 7 days?"</td><td>Right, didn't re-ask</td><td>₹0.11</td></tr>
+<tr><td>3</td><td>"From those artists… 10 minutes"</td><td>Songs and total right; one wrong sentence</td><td>₹0.21</td></tr>
+<tr><td>4</td><td>"Which is longest?"</td><td>Real restart, failed cleanly</td><td>₹0.02</td></tr>
+<tr><td>5</td><td>Same again</td><td>Right: 58 s longer</td><td>₹0.06</td></tr>
+</tbody></table>
+<p class="note">Carried turns added about 300 to 500 tokens per call, and 3,072 of 3,582 tokens were cached on one follow-up call.</p>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="data-s">
+<div class="in">
+<h2>Two kinds of database in one Postgres</h2>
+<p class="lead">The app's own state lives in <code>app</code>, written by the backend as <code>app_user</code>. Each dataset is its own database, <code>ds_&lt;name&gt;</code>, read only by <code>reader</code> through MCP. Attaching a dataset is creating a database; the app picks it up from what the MCP server can read (D60).</p>
+<div class="grid3" style="margin-top:24px">
+<div class="card"><h3>runs</h3><p class="note" style="margin:0">One row per question. <code>idempotency_key</code> (unique), <code>request_hash</code>, <code>origin</code> (web, cli, api), snapshots of <code>question</code>, <code>dataset</code>, <code>rule</code>; <code>status</code>, <code>messages</code> (the model conversation, to resume), <code>answer</code>, <code>rule_check</code>, <code>failure</code>, <code>model_calls</code>, <code>tokens</code>, <code>conversation_id</code>, <code>turn</code>, timestamps.</p></div>
+<div class="card"><h3>run_events</h3><p class="note" style="margin:0">The trace. <code>(run_id, seq)</code> primary key, numbered under the run's row lock (D32); <code>type</code> such as <code>model_call_started</code>, <code>tool_call_finished</code>, <code>status</code>; <code>payload</code>, redacted before insert. The live stream and <code>show-run</code> both read this table.</p></div>
+<div class="card"><h3>conversations</h3><p class="note" style="margin:0"><code>id</code>, <code>dataset</code>, <code>title</code>. Runs point at it with a foreign key checked at commit, so a new chat's run can be inserted first and its conversation written only if the run was really created. Unique <code>(conversation_id, turn)</code>.</p></div>
+<div class="card"><h3>saved_questions</h3><p class="note" style="margin:0">Text, dataset and an optional rule. Two seeded: the commute playlist (with its rule) and "most-played artists in the last 2 days".</p></div>
+<div class="card"><h3>datasets, dataset_profiles, clarifications</h3><p class="note" style="margin:0">Which datasets exist, their titles and readiness; the ambiguity flags found; and the answers you gave, per dataset and column, fed into the prompt.</p></div>
+<div class="card"><h3>ds_music (bundled)</h3><p class="note" style="margin:0">250 artists, 1,550 tracks, 5 listeners, 6,005 plays: 7,810 rows, generated for this project and loaded only when the volume is empty. Plus <code>ds_pagila</code> or your own dump, via <code>attach-dataset.sh</code>.</p></div>
+</div>
+<p class="note" style="margin-top:18px">The schema is applied on every start with <code>IF NOT EXISTS</code> (D15). Runs from before follow-ups were given a one-turn conversation reusing their id, so old links still open.</p>
+</div>
+</section>
+
+<section class="band" id="code-s">
+<div class="in">
+<h2>Where the code lives</h2>
+<p class="lead">Three containers: <code>db</code> (Postgres 16 and the admin scripts), <code>mcp</code> (the tool server, internal only) and <code>backend</code> (API, executor, page, CLI). Only the backend's port is published, on 127.0.0.1:8000 by default (<code>APP_PORT</code> and <code>APP_HOST</code> change it, D63).</p>
+<div class="scroll" style="margin-top:16px">
+<table class="stack"><thead><tr><th>Path</th><th>What it does</th><th>Lines</th></tr></thead><tbody id="codetab"></tbody></table>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="fail-s">
+<div class="in">
+<h2>Every failure says what happened, and whether you paid</h2>
+<p class="lead">15 types in <code>messages.py</code>. Each message has four parts: what happened, whether there is an answer, whether a call may have been billed, and the next step. <code>test_messages.py</code> checks every type.</p>
+<div style="margin-top:16px" id="fails"></div>
+</div>
+</section>
+
+<section class="band" id="tests-s">
+<div class="in">
+<h2>422 tests, none of them spending credits</h2>
+<p class="lead">One command: <code>docker compose run --rm backend pytest</code>. The model is replaced by a scripted fake, so the suite needs no key. It takes about 98 s.</p>
+<div class="stats">
+<div><div class="k">377</div><div class="kl">backend tests passing (5 skipped need the db container), including the page's logic tests run under Node</div></div>
+<div><div class="k">45</div><div class="kl">MCP server tests: tools, SQL guard, read-only role</div></div>
+<div><div class="k">35</div><div class="kl">rounds of the graded concurrency test in a row, 10 of them under CPU load</div></div>
+<div><div class="k">63</div><div class="kl">decisions in <code>docs/decision-log.md</code>, each with alternatives, reason and source</div></div>
+</div>
+<div class="grid3" style="margin-top:30px">
+<div><h3>Tests first</h3><p>Each step's tests were written before the code and shown failing for the right reason, with stubs so one missing import didn't hide every failure.</p></div>
+<div><h3>Proven able to fail</h3><p>For each step, the code was deliberately broken in a throwaway container and the tests had to catch every break: 9 of 9, 12 of 12, 7 of 7 and so on. A test that can't fail proves nothing.</p></div>
+<div><h3>Then the real model</h3><p>Each phase ended with real runs through Sarvam, checked against direct database queries, with costs recorded in <code>docs/research/deepseek-on-sarvam.md</code>.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band dark" id="story-s">
+<div class="in grid2">
+<div>
+<h2>How it was built, 18 to 20 December 2026</h2>
+<p>Spec first (with spec-kit), then a plan, a data model, contracts and a task list. The graded parts (retries and the model-call limit) were built before the chat itself, so the hardest guarantees were in place before anything else depended on them.</p>
+<p>Every decision has a row in the decision log, with who raised it. A traceability table maps each line of the brief to a requirement, the code, the test and its status.</p>
+<p class="note">About 60 commits on the app repo. Rereading the brief after Phase 8 showed "chat app" meant follow-ups, which became D62.</p>
+</div>
+<div class="tl" id="phases"></div>
+</div>
+</section>
+
+<section class="band" id="limits-s">
+<div class="in grid2">
+<div>
+<h2>Known limits, said plainly</h2>
+<div class="layer"><b>Follow-ups aren't rule-checked</b><span>Only a saved question has a rule, and a follow-up often changes the constraints. In the real chat one sentence in a follow-up's notes was wrong. Left for later; three ways to add checks are in the README.</span></div>
+<div class="layer"><b>One backend instance</b><span>The limit is a semaphore in one process, and recovery assumes no other instance runs. Several instances would need the slot count in Postgres or Redis.</span></div>
+<div class="layer"><b>Attached dumps are trusted</b><span>The attach script restores as the superuser, like any restore. Only the model's tools are limited to reading.</span></div>
+<div class="layer"><b>Provisional numbers</b><span>16 model calls per run, 10 carried turns, 20 carried rows, page retry timings: each has a recorded reason but no measured best value.</span></div>
+</div>
+<div>
+<h2>Still to do</h2>
+<div class="layer"><b>Fresh-clone check</b><span>Follow only the README from a clean copy, with a fake key, then one real-key run (T051).</span></div>
+<div class="layer"><b>Design decisions page</b><span>One page answering the brief's questions (T052).</span></div>
+<div class="layer"><b>Demo recording</b><span>Save and run in the page, add the batch, run from the CLI, compare both entries (T054).</span></div>
+<div class="layer"><b>Transcripts</b><span>Exported and cleaned of credentials and unrelated personal details (T056).</span></div>
+</div>
+</div>
+</section>
+
+<script>
+{
+const N={
+page:{x:30,y:80,w:180,h:70,t:"Web page",s:"chat thread, no framework",
+ d:"One HTML page with plain JavaScript (D48). It shows conversations as a chat: your question, the live trace, then the answer led by its headline. Saved questions and history sit beside it. All logic is in view.js as pure functions tested with Node; app.js only fetches and draws, and text goes on screen with textContent, never innerHTML.",
+ f:["static/index.html","static/app.js","static/view.js","static/styles.css"],tests:"tests/js/view.test.mjs (44 tests)",dec:"D48, D52, D56, D62"},
+cli:{x:30,y:420,w:180,h:70,t:"Command line",s:"run-question 2",
+ d:"A thin HTTP client of the same backend (D53), so a CLI run uses the same queue, the same 2-slot limit and the same stored trace, and appears in the page's history. run-question prints the trace live and exits 0 on success, 2 if the rule check failed, 3 if the model needs an answer, 1 on failure. Also list-runs, show-run and list-questions.",
+ f:["app/cli.py"],tests:"test_cli.py",dec:"D53"},
+api:{x:280,y:68,w:372,h:58,t:"HTTP API",s:"runs · conversations · questions · datasets · SSE",
+ d:"FastAPI routes, served on 127.0.0.1:8000 by default (APP_PORT and APP_HOST, D63). POST /api/runs answers at once with the queued run; GET /api/runs/{id}/events streams the trace as Server-Sent Events, reading status before events on each poll so the stream never ends early (D47). Clarification answers, conversations, saved questions and /api/status live here too.",
+ f:["api/runs.py","api/events.py","api/conversations.py","api/clarifications.py","api/catalog.py","main.py"],tests:"test_run_service.py, test_reads.py, test_sse.py, test_conversations.py",dec:"D27, D47, D62"},
+svc:{x:280,y:148,w:176,h:58,t:"Run service",s:"one key, one run",
+ d:"Creates a run safely under retries: INSERT ... ON CONFLICT (idempotency_key) DO NOTHING, then reads the existing row (D31). A key reused with a different body is refused with 422. For a follow-up it locks the conversation, checks the key first, then refuses with 409 if the last turn is unfinished.",
+ f:["runs/service.py"],tests:"test_idempotency.py, test_follow_ups.py",dec:"D31, D62"},
+exe:{x:476,y:148,w:176,h:58,t:"Executor",s:"one asyncio task per run",
+ d:"Each accepted run is a background task in the backend process (D33), so the HTTP request returns at once and the run keeps going if the page closes. It claims the run, builds the prompts, runs the agent loop, runs the rule check, and stores the result. Status changes and their trace events go in one transaction (D45).",
+ f:["runs/executor.py"],tests:"test_executor.py, test_concurrency.py",dec:"D33, D45"},
+ctx:{x:280,y:228,w:176,h:58,t:"Prompts",s:"schema · flags · earlier turns",
+ d:"The system prompt depends only on the dataset: how to work, the answer format, the schema from describe_table, ambiguity flags and stored clarification answers (D44). It stays the same across runs, so Sarvam caches it. A follow-up's first message adds the earlier turns block.",
+ f:["agent/prompts.py","datasets/profile.py"],tests:"test_prompts.py, test_follow_ups.py",dec:"D44, D54, D62"},
+loop:{x:476,y:228,w:176,h:58,t:"Agent loop",s:"model ⇄ tools, ≤ 16 calls",
+ d:"Calls the model, runs the tool calls it asks for (at most 8 per reply), feeds results back, until a valid submit_answer or the step cap of 16 calls (D41, D57). An invalid answer gets one chance to fix itself. Calling ask_user_clarification pauses the run. The model's reasoning is sent back within a run (D40).",
+ f:["agent/loop.py","agent/model.py","agent/tools.py"],tests:"test_loop.py, test_sarvam_model.py, test_tools.py",dec:"D34, D40, D41, D42"},
+rule:{x:280,y:308,w:176,h:58,t:"Rule check",s:"re-queries the data",
+ d:"Only for a run with a rule (a saved question). Takes the listener and limits from the saved rule, the column names and track ids from the model, and fetches the facts with two read-only queries through MCP. check_playlist is a pure function that names each violation (D37, D38, D39).",
+ f:["rules/verify.py","rules/playlist.py"],tests:"test_rule.py, test_verify.py, test_own_dataset.py",dec:"D37, D38, D39"},
+gate:{x:476,y:308,w:176,h:58,t:"Model gate",s:"MAX_MODEL_CALLS = 2",
+ d:"A semaphore with counters. Every model call, from any run, page or CLI, takes a slot for one attempt and gives it back before a retry's sleep (D21). When none is free the run shows waiting_for_model. Retries on 429 and 503 use capped backoff with full jitter.",
+ f:["agent/gate.py","agent/retry.py"],tests:"test_gate.py, test_retry.py, test_concurrency.py",dec:"D21, D30, D35"},
+events:{x:280,y:388,w:176,h:58,t:"Trace log",s:"every step, redacted",
+ d:"append_event writes each step to run_events, numbered under the run's row lock and redacted first. It is the only way a trace is written, so the live stream, the page's history and show-run all read the same stored, redacted events.",
+ f:["runs/events.py","redact.py"],tests:"test_events.py, test_redaction.py",dec:"D20, D32, D45"},
+rec:{x:476,y:388,w:176,h:58,t:"Stop and recovery",s:"fail_interrupted",
+ d:"On a stop signal, begin_stop refuses new model calls and fails running runs as interrupted_by_restart (D59). On start-up after a crash, the same function runs before serving, and queued runs start again (D58). Restarts take about 2 s.",
+ f:["runs/recovery.py","serve.py"],tests:"test_recovery.py, test_shutdown.py",dec:"D58, D59"},
+admin:{x:280,y:522,w:372,h:52,t:"Admin scripts (in the db container)",s:"attach-dataset.sh · add-batch.sh",
+ d:"attach-dataset.sh <name> <dump.sql> creates ds_<name>, restores the dump, grants reader SELECT and stores a title (D60). The app and MCP find it with no restart and no schema file. add-batch.sh adds the demo batch once.",
+ f:["db/admin/attach-dataset.sh","db/admin/add-batch.sh"],tests:"test-attach-dataset.sh, test-add-batch.sh",dec:"D5, D17, D60"},
+sarvam:{x:762,y:58,w:210,h:72,t:"Sarvam",s:"DeepSeek V4.1 Flash",
+ d:"The model, called over Sarvam's OpenAI-style chat API with tool definitions, non-streaming (D23). It picks tools and writes the answer. About ₹14 per million input tokens, ₹0.25 cached, ₹55 output; a playlist run costs about ₹0.5. MODEL_ID is one setting.",
+ f:["agent/model.py"],tests:"a scripted fake in every test",dec:"D22, D23, D28, D40"},
+mcp:{x:762,y:228,w:210,h:100,t:"MCP server",s:"4 read-only tools",
+ d:"A separate container speaking the Model Context Protocol over HTTP. Tools: list_datasets, list_tables, describe_table (columns, types, keys, sample values) and run_query. It holds only the reader password, and every query passes the sqlglot guard and runs in a read-only transaction with a 5 s timeout and 200-row cap.",
+ f:["mcp/server.py","mcp/sqlguard.py"],tests:"mcp/tests (45 tests)",dec:"D2, D4, D8, D11, D12"},
+pg:{x:762,y:398,w:210,h:176,t:"PostgreSQL 16",s:"",
+ d:"One database server. app holds runs, the trace, conversations, saved questions and clarification answers. Each dataset is its own database, ds_music bundled and loaded on first start, others attached. Not published outside Compose.",
+ f:["backend/app/schema.sql","db/init/"],tests:"test_schema.py",dec:"D6, D14, D15"}
+};
+const E=[
+["page_api","M210,108 H278","HTTP + SSE",244,100],
+["cli_api","M210,455 H238 V118 H278","same API",222,300],
+["api_svc","M368,126 V146","",0,0],
+["svc_exe","M456,177 H474","",0,0],
+["exe_loop","M564,206 V226","",0,0],
+["ctx_loop","M456,257 H474","",0,0],
+["loop_gate","M564,286 V306","",0,0],
+["gate_sarvam","M652,330 H690 V94 H760","≤ 2 at once",724,86],
+["loop_mcp","M652,262 H760","tool calls",706,254],
+["rule_mcp","M368,366 V377 H726 V312 H760","checking queries",560,392],
+["mcp_pg","M867,328 V396","reader",874,366],
+["events_pg","M368,446 V470 H760","app_user",560,462],
+["admin_pg","M652,548 H760","restores dumps",706,540]
+];
+const S=[
+["You press Send","The page makes one Idempotency-Key for this click and POSTs the question. If the connection drops it resends the same key.",["page","api"],["page_api"]],
+["One run, whatever happens","The run service inserts the run. A retry or a concurrent copy hits the unique key and gets the same row. The API answers 201 at once with status queued.",["api","svc"],["api_svc"]],
+["A background task takes it","The executor starts an asyncio task for the run. The page opens the live stream for it.",["svc","exe"],["svc_exe"]],
+["Prompts from the schema","The executor loads the schema through MCP and builds the system prompt: schema, ambiguity flags, stored answers. A follow-up's message adds the earlier turns.",["ctx","loop","mcp"],["ctx_loop","exe_loop","loop_mcp"]],
+["Ask the gate for a slot","Before every model call the loop asks the gate. If both slots are busy, the status becomes waiting_for_model until one frees.",["loop","gate"],["loop_gate"]],
+["Call the model","The call goes to Sarvam. On a 429 or 503 the slot is returned during the back-off, then requested again.",["gate","sarvam"],["gate_sarvam"]],
+["The model asks for tools","It replies with tool calls, at most 8 run per reply: list_tables, describe_table, run_query. Each goes over MCP, through the SQL guard, as reader.",["loop","mcp","pg"],["loop_mcp","mcp_pg"]],
+["Every step is recorded","Each model and tool call is written to run_events, redacted, with its status change in the same transaction. The SSE stream sends what was stored.",["events","pg","api","page"],["events_pg","page_api"]],
+["Round and round","Tool results go back to the model, which queries again or answers, up to 16 calls. If a flagged column decides the answer, it asks you instead and the run pauses without a slot.",["loop","gate","sarvam"],["loop_gate","gate_sarvam"]],
+["Check the answer","For a saved question with a rule, code takes the model's picks and re-queries the database through the same read-only tool, with the listener and limits from the saved rule.",["rule","mcp","pg"],["rule_mcp","mcp_pg"]],
+["Answer on screen","The answer and rule result are stored, status succeeded or succeeded_rule_failed. The page leads with the headline, then the table or picks with reasons, then the trace.",["exe","events","api","page"],["events_pg","page_api"]],
+["Same path from the CLI","run-question 2 sends the same POST with its own key. Same queue, same gate, same trace, same history.",["cli","api","svc","exe"],["cli_api","api_svc","svc_exe"]],
+["If the backend stops","A stop fails the running run as interrupted_by_restart before any new call; after a crash the same happens at start-up. History survives in Postgres.",["rec","events","pg"],["events_pg"]]
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const svg=document.getElementById("map");
+document.getElementById("edges").innerHTML=E.map(([id,d,l,lx,ly])=>`<path class="halo" d="${d}"/><path class="e" id="e-${id}" d="${d}"/>${l?`<text class="el" id="l-${id}" x="${lx}" y="${ly}" text-anchor="middle">${esc(l)}</text>`:""}`).join("");
+document.getElementById("nodes").innerHTML=Object.entries(N).map(([id,n])=>{
+ let inner=`<text class="t" x="${n.x+14}" y="${n.y+26}">${esc(n.t)}</text><text class="s" x="${n.x+14}" y="${n.y+45}">${esc(n.s)}</text>`;
+ if(id==="pg")inner=`<text class="t" x="${n.x+14}" y="${n.y+26}">${esc(n.t)}</text>`+[["app","runs · trace · chats",50],["ds_music","bundled, 7,810 rows",100],["ds_pagila / yours","attached",150]].map(([a,b,dy])=>`<rect x="${n.x+12}" y="${n.y+dy-14}" width="${n.w-24}" height="40" rx="8" style="fill:var(--card);stroke:none"/><text class="t" style="font-size:13px" x="${n.x+22}" y="${n.y+dy+2}">${a}</text><text class="s" x="${n.x+22}" y="${n.y+dy+18}">${b}</text>`).join("");
+ if(id==="mcp")inner+=`<text class="s" x="${n.x+14}" y="${n.y+66}">list_datasets · list_tables</text><text class="s" x="${n.x+14}" y="${n.y+84}">describe_table · run_query</text>`;
+ return `<g class="n" id="n-${id}" data-id="${id}" tabindex="0" role="button" aria-label="${esc(n.t)}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="12"/>${inner}</g>`}).join("");
+const panel=document.getElementById("panel");
+function show(id){
+ const n=N[id];document.querySelectorAll("#map .n").forEach(g=>g.classList.toggle("sel",g.dataset.id===id));
+ panel.innerHTML=`<h3>${esc(n.t)}</h3><p>${esc(n.d)}</p><div><span class="tag">Decisions: ${esc(n.dec)}</span></div><div class="note" style="margin-top:8px">Tests: ${esc(n.tests)}</div><div class="files">${n.f.map(f=>`<code>${esc(f)}</code>`).join("")}</div><p class="note" style="margin:12px 0 0">Click another box, or use Tab and Enter.</p>`;
+}
+svg.addEventListener("click",e=>{const g=e.target.closest(".n");if(g)show(g.dataset.id)});
+svg.addEventListener("keydown",e=>{const g=e.target.closest(".n");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(g.dataset.id)}});
+show("exe");
+let cur=-1,timer=null;
+const dots=document.getElementById("dots");dots.innerHTML=S.map(()=>"<i></i>").join("");
+function step(i){
+ cur=i;svg.classList.toggle("playing",i>=0);
+ document.querySelectorAll("#map .hot").forEach(x=>x.classList.remove("hot"));
+ [...dots.children].forEach((d,k)=>d.classList.toggle("on",k<=i));
+ document.getElementById("prev").disabled=i<=0;document.getElementById("next").disabled=i>=S.length-1;
+ if(i<0){document.getElementById("stepn").textContent="Follow one run";document.getElementById("stept").textContent="Press Play or Next step to follow a question from your click to the answer on screen, box by box. The orange path is what is active at that step.";return}
+ const [t,d,ns,es]=S[i];
+ ns.forEach(n=>document.getElementById("n-"+n).classList.add("hot"));
+ es.forEach(e=>{document.getElementById("e-"+e).classList.add("hot");document.getElementById("l-"+e)?.classList.add("hot")});
+ document.getElementById("stepn").textContent=`Step ${i+1} of ${S.length}: ${t}`;
+ document.getElementById("stept").textContent=d;
+}
+function stop(){clearInterval(timer);timer=null;document.getElementById("play").textContent="Play one run"}
+document.getElementById("play").onclick=()=>{
+ if(timer){stop();return}
+ if(cur>=S.length-1)step(-1);
+ step(cur+1);document.getElementById("play").textContent="Pause";
+ timer=setInterval(()=>{if(cur>=S.length-1){stop();return}step(cur+1)},4200);
+};
+document.getElementById("next").onclick=()=>{stop();if(cur<S.length-1)step(cur+1)};
+document.getElementById("prev").onclick=()=>{stop();if(cur>0)step(cur-1)};
+document.getElementById("reset").onclick=()=>{stop();step(-1)};
+step(-1);
+
+/* simulation */
+const lanes=document.getElementById("lanes"),slotsEl=document.getElementById("slots");
+const limIn=document.getElementById("lim"),limV=document.getElementById("limv"),peakEl=document.getElementById("peak");
+let runs=[],limit=2,peak=0,simT=null,tick=0;
+const plan=[[12,6,14,5,10],[9,8,11,7,13],[15,5,9,6,12],[10,7,13,4,11],[11,6,10,8,9]];
+function setup(){
+ limit=+limIn.value;limV.textContent=limit;peak=0;tick=0;
+ runs=plan.map((p,i)=>({id:"run "+(i+1),phases:p.map((d,k)=>({kind:k%2?"tool":"model",left:d,total:d})),pi:0,status:"queued",segs:[],hold:false}));
+ draw();
+}
+function draw(){
+ const busy=runs.filter(r=>r.hold).length;
+ slotsEl.innerHTML=Array.from({length:limit},(_,i)=>`<span class="${i<busy?"busy":""}">${i<busy?"call":"free"}</span>`).join("");
+ peakEl.textContent=peak;
+ const maxT=Math.max(90,tick);
+ lanes.innerHTML=runs.map(r=>`<div class="lane"><span>${r.id}</span><div class="track">${r.segs.map(s=>`<b style="width:${100/maxT}%;background:${s==="m"?"var(--org)":s==="t"?"var(--ind)":s==="w"?"color-mix(in srgb,var(--org) 35%,transparent)":"transparent"}"></b>`).join("")}</div><span class="chip c-${r.status}">${r.status}</span></div>`).join("");
+}
+function stepSim(){
+ tick++;
+ for(const r of runs){if(r.status==="queued"&&tick>1)r.status="running"}
+ for(const r of runs){
+  if(r.status==="succeeded"||r.status==="queued"){r.segs.push("_");continue}
+  const ph=r.phases[r.pi];
+  if(ph.kind==="model"&&!r.hold){
+   if(runs.filter(x=>x.hold).length<limit){r.hold=true;r.status="running"}else{r.status="waiting_for_model";r.segs.push("w");continue}
+  }
+  r.segs.push(ph.kind==="model"?"m":"t");ph.left--;
+  if(ph.left<=0){if(ph.kind==="model")r.hold=false;r.pi++;if(r.pi>=r.phases.length)r.status="succeeded"}
+ }
+ peak=Math.max(peak,runs.filter(x=>x.hold).length);
+ draw();
+ if(runs.every(r=>r.status==="succeeded")){clearInterval(simT);simT=null;document.getElementById("go").disabled=false}
+}
+document.getElementById("go").onclick=()=>{
+ clearInterval(simT);setup();runs.forEach(r=>r.status="queued");draw();document.getElementById("go").disabled=true;
+ const fast=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(fast){while(!runs.every(r=>r.status==="succeeded")&&tick<500)stepSim();document.getElementById("go").disabled=false;return}
+ simT=setInterval(stepSim,90);
+};
+limIn.oninput=()=>{clearInterval(simT);simT=null;document.getElementById("go").disabled=false;setup()};
+setup();
+
+/* code table */
+const code=[
+["backend/app/main.py, serve.py","Builds the FastAPI app, starts the pool, MCP check and executor; serve.py stops runs cleanly on SIGTERM",253],
+["backend/app/api/","HTTP routes: runs, conversations, clarifications, catalog, the SSE stream",514],
+["backend/app/runs/","service.py (one key, one run), executor.py (background tasks), events.py (the trace), recovery.py",564],
+["backend/app/agent/","loop.py, model.py (Sarvam), retry.py (jittered backoff), gate.py (the 2-slot limit), tools.py (MCP client), prompts.py",1115],
+["backend/app/rules/","playlist.py (the pure rule), verify.py (fetching the facts through MCP)",262],
+["backend/app/datasets/","profile.py (ambiguity flags), registry.py (datasets follow what MCP can read)",130],
+["backend/app/cli.py","run-question, list-runs, show-run, list-questions",370],
+["backend/app/messages.py, redact.py, config.py, db.py","Failure catalogue, credential masking, settings, the pool and schema",388],
+["backend/app/static/","The page: index.html, app.js (fetch and draw), view.js (pure logic), styles.css",null],
+["backend/demo/scripted.py","A credit-free demo with a scripted model, for trying the page without a key",null],
+["mcp/","server.py (4 tools), sqlguard.py (the parser check)",null],
+["db/init, db/admin","Roles and databases on first start; attach-dataset.sh, add-batch.sh and their tests",null],
+["datasets/","The bundled music dataset with its generator notes, and vendored Pagila with checksums",null],
+["docs/, specs/","Decision log, traceability, model research; the spec, plan, data model, contracts and tasks",null]
+];
+document.getElementById("codetab").innerHTML=code.map(([p,w,l])=>`<tr><td><code>${esc(p)}</code></td><td>${esc(w)}</td><td>${l?l.toLocaleString("en"):""}</td></tr>`).join("");
+
+/* failures */
+const fails=[["missing_api_key","no key configured, no call made"],["auth_failed","Sarvam rejected the key (403)"],["out_of_credits","account out of credits (402)"],["provider_rate_limited","429 after retries"],["provider_unavailable","5xx after retries"],["provider_timeout","no reply in time after retries"],["provider_rejected_request","Sarvam refused the request as invalid"],["step_limit","16 model calls without an answer"],["tool_error_unrecovered","a tool kept failing"],["no_valid_answer","answer malformed even after one fix"],["tools_unavailable","the MCP server can't be reached"],["interrupted_by_restart","stopped mid-run"],["internal_error","an unexpected bug, details stored"],["needs_clarification","waiting for your answer (not final)"],["rule_failed","answered, but breaks the rule"]];
+document.getElementById("fails").innerHTML=fails.map(([t,w])=>`<span class="pill" style="background:#1d1f27;color:#ecedf1;font-weight:500;padding:6px 12px;margin:0 6px 8px 0"><span class="mono" style="color:#8b96ff">${t}</span> · ${esc(w)}</span>`).join("");
+
+/* phases */
+const ph=[["Phase 1 to 2: foundations","Compose, roles, the bundled dataset, the MCP server and SQL guard, the run schema, redaction, the model client with retries.",0],
+["Phase 3: retries and the limit, first","Idempotent run creation, the executor, the 2-slot gate and the graded tests, before any chat.",0],
+["Phase 4: the answer and its trace","The agent loop, the playlist rule and its check, the live SSE trace, the page.",0],
+["Phase 5: save and the CLI","Saved questions, run-question, the demo batch, a second seeded question.",0],
+["Phase 6: clarification","Ambiguity flags, pausing without a slot, stored answers, resuming the same run.",0],
+["Phase 7: restarts","Recovery at start-up, clean stops on SIGTERM, about 2 s restarts.",0],
+["Phase 8: your own dataset","attach-dataset.sh, Pagila, discovery through MCP, flags on unfamiliar schemas.",0],
+["Follow-ups (D62)","Conversations and turns, earlier turns in the prompt, the chat page, a real 5-turn check.",1],
+["Phase 9: packaging","Fresh-clone check, design page, demo video, transcripts. In progress.",1]];
+document.getElementById("phases").innerHTML=ph.map(([t,d,f])=>`<div class="${f?"f":""}"><b>${esc(t)}</b><span style="color:#a3a7b3">${esc(d)}</span></div>`).join("");
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # Quickstart: validation guide
 
-**Prerequisites:** Docker with Compose v2, a Sarvam API key, and port 8000 free (only the backend is published).
+**Prerequisites:** Docker with Compose v2 and a Sarvam API key. Only the backend is published, on 127.0.0.1:8000; set `APP_PORT` if 8000 is taken (D63).
 
 1. **Start:**
    ```bash

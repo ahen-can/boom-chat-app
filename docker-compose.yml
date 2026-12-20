@@ -1,4 +1,5 @@
 # One command from a fresh clone: `docker compose up --build`, then open http://localhost:8000
+# Port 8000 taken? `APP_PORT=8080 docker compose up -d --build`, then open http://localhost:8080 (D63).
 # Only SARVAM_API_KEY is required (in .env). Every other value has a local default.
 
 x-db-passwords: &db-passwords
@@ -36,7 +37,10 @@ services:
   backend:
     build: ./backend
     ports:
-      - "8000:8000"
+      # Host side only: the page uses relative URLs and the CLI runs inside the container,
+      # so neither needs to know it. Localhost by default, so others on your network can't
+      # spend your credits; APP_HOST=0.0.0.0 opens it to the network (D63).
+      - "${APP_HOST:-127.0.0.1}:${APP_PORT:-8000}:8000"
     environment:
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       MODEL_ID: ${MODEL_ID:-deepseekv4.1-flash-1017}
