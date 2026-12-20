@@ -22,6 +22,11 @@ export const readRetryDelay = (attempt) => READ_RETRY_MS[Math.min(attempt, READ_
 // Only the browser's own connection error carries no data.
 export const isLostConnection = (e) => e.data === undefined;
 
+// The dataset menu: only datasets the MCP server still lists (`missing` ones stay in the
+// history but can't be asked about, D60).
+export const datasetChoices = (list) =>
+  list.filter((d) => d.status === "ready").map((d) => ({ value: d.name, label: `${d.title} (${d.name})` }));
+
 /** Retry only what may succeed with the same request: no answer at all, or a 5xx. */
 export function shouldRetry({ networkError = false, status = 0 } = {}) {
   return networkError || status >= 500;

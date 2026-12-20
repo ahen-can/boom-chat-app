@@ -20,6 +20,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from app.datasets import registry
 from app.runs.service import IdempotencyKeyReused, InvalidIdempotencyKey, create_run
 
 router = APIRouter(prefix="/api")
@@ -67,9 +68,8 @@ async def _create(request: Request, key: str | None, client_body: dict[str, Any]
 @router.post("/runs")
 async def post_run(body: RunRequest, request: Request,
                    idempotency_key: str | None = Header(default=None)) -> JSONResponse:
-    async with request.app.state.ctx.pool.connection() as conn:
-        known = await (await conn.execute("SELECT 1 FROM datasets WHERE name = %s", (body.dataset,))).fetchone()
-    if not known:
+    ctx = request.app.state.ctx
+    if not await registry.is_ready(ctx.pool, ctx.executor.tools_factory, body.dataset):  # D60
         return _error(422, "unknown_dataset", f"No dataset called {body.dataset!r}. GET /api/datasets lists them.")
     return await _create(request, idempotency_key, body.model_dump(), question=body.question,
                          dataset=body.dataset, rule=body.rule, origin=body.origin)

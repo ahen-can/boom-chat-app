@@ -23,8 +23,12 @@ def run(coro_fn, *args, **kwargs):
 
 
 def test_lists_the_bundled_dataset():
-    names = [d["name"] for d in run(server.list_datasets)]
-    assert "music" in names
+    listed = run(server.list_datasets)
+    assert "music" in [d["name"] for d in listed]
+    # D60: each entry carries the database comment as its title (attach-dataset.sh --title
+    # sets it); null when there is none, as for music, which the app titles itself.
+    assert all(set(d) == {"name", "database", "title"} for d in listed)
+    assert next(d for d in listed if d["name"] == "music")["title"] is None
 
 
 def test_reads_work():

@@ -43,8 +43,9 @@ Body: `{ "field": "tracks.length", "meaning": "milliseconds" }` (`field` default
 - `GET /api/questions` → `{questions: [...]}`, each with its latest run summary `latest_run: {id, status, created_at, headline} | null`. Built in step 4i (D48).
 
 ## Datasets
-- `GET /api/datasets` → `[{name, title, status, ambiguous_fields: [{field, reason}], clarifications: [{field, meaning, answered_at}]}]`. `ambiguous_fields` come from the schema the latest run read (empty until a run has read it; D54). `profile_summary` comes with T048.
-- `POST /api/datasets/{name}/refresh` → rebuilds the profile (used by `attach-dataset`). Moved to T048: until a dataset can be attached, the first run builds the profile.
+- `GET /api/datasets` → `[{name, title, status, ambiguous_fields: [{field, reason, kind}], clarifications: [{field, meaning, answered_at}]}]`. It first refreshes the list from the MCP server's `list_datasets` (D60): a newly attached dataset is added as `ready` (title from the database comment, else its name), and one no longer listed becomes `missing`. If the MCP server can't be reached, the stored list is served. `ambiguous_fields` come from the schema the latest run read (empty until a run has read it; D54).
+- `POST /api/runs` and `POST /api/questions` accept only a `ready` dataset (422 `unknown_dataset` otherwise); a name the table doesn't know triggers the same refresh first.
+- The planned `POST /api/datasets/{name}/refresh` was dropped (D60): the attach command never contacts the backend, and the profile is built on a dataset's first run.
 
 ## Status
 Built in Phase 2 (health): `GET /api/status` → `{ status: "ok"|"degraded", version, database: {ok, saved_questions | error}, mcp: {ok, url, tools | error}, model: {provider, id, api_key_configured}, limits: {max_model_calls, max_steps_per_run, max_tool_calls_per_reply, max_tokens_per_reply, resend_reasoning}, hint (only when no key is set) }`. Each check has a 3 s timeout; the API key itself never appears, only whether one is set.

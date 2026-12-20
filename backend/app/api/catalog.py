@@ -20,6 +20,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.runs import router
+from app.datasets import registry
 
 RULE_TYPES = {"playlist"}
 
@@ -59,8 +60,11 @@ def rule_problem(rule: dict[str, Any]) -> str | None:
 @router.get("/datasets")
 async def list_datasets(request: Request) -> list[dict[str, Any]]:
     """Each dataset with its ambiguity flags (from the last run's schema, D54) and the
-    user's stored answers. Flags are empty until a run has read the dataset's schema."""
-    async with request.app.state.ctx.pool.connection() as conn:
+    user's stored answers. Flags are empty until a run has read the dataset's schema.
+    First refreshes the list from the MCP server, so a newly attached dataset appears (D60)."""
+    ctx = request.app.state.ctx
+    await registry.sync(ctx.pool, ctx.executor.tools_factory)
+    async with ctx.pool.connection() as conn:
         rows = await (await conn.execute("""
             SELECT d.name, d.title, d.status,
                    coalesce(p.profile->'ambiguous_fields', '[]'::jsonb) AS ambiguous_fields,
@@ -80,10 +84,10 @@ def _error(status: int, error: str, message: str) -> JSONResponse:
 async def save_question(body: QuestionRequest, request: Request) -> JSONResponse:
     if body.rule is not None and (problem := rule_problem(body.rule)):
         return _error(422, "invalid_rule", f"The rule can't be checked: {problem}.")
-    async with request.app.state.ctx.pool.connection() as conn:
-        known = await (await conn.execute("SELECT 1 FROM datasets WHERE name = %s", (body.dataset,))).fetchone()
-        if not known:
-            return _error(422, "unknown_dataset", f"No dataset named {body.dataset!r} is attached.")
+    ctx = request.app.state.ctx
+    if not await registry.is_ready(ctx.pool, ctx.executor.tools_factory, body.dataset):  # D60
+        return _error(422, "unknown_dataset", f"No dataset named {body.dataset!r} is attached.")
+    async with ctx.pool.connection() as conn:
         row = await (await conn.execute(
             "INSERT INTO saved_questions (text, dataset, rule) VALUES (%s, %s, %s) "
             "RETURNING id, text, dataset, rule, created_at",

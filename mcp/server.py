@@ -104,17 +104,22 @@ def _jsonable(v: Any) -> Any:
 
 async def _dataset_names() -> dict[str, str]:
     """{dataset name: database name} for every ds_* database that reader may connect to."""
+    return {name: db for name, (db, _) in (await _datasets()).items()}
+
+
+async def _datasets() -> dict[str, tuple[str, str | None]]:
+    """{dataset name: (database name, title)}; the title is the database comment (D60)."""
     async with _read_only("postgres") as conn:
         cur = await conn.execute(
             """
-            SELECT datname FROM pg_database
+            SELECT datname, shobj_description(oid, 'pg_database') FROM pg_database
             WHERE datname LIKE 'ds\\_%' AND NOT datistemplate
               AND has_database_privilege(datname, 'CONNECT')
             ORDER BY datname
             """
         )
         rows = await cur.fetchall()
-    return {r[0][len(DATASET_PREFIX):]: r[0] for r in rows}
+    return {r[0][len(DATASET_PREFIX):]: (r[0], r[1]) for r in rows}
 
 
 async def _database_for(dataset: str) -> str:
@@ -177,9 +182,9 @@ ORDER BY a.attnum
 # ---------------------------------------------------------------- tools
 
 @mcp.tool(annotations=READ_ONLY)
-async def list_datasets() -> list[dict[str, str]]:
+async def list_datasets() -> list[dict[str, str | None]]:
     """List the datasets you can query. Each dataset is a separate PostgreSQL database."""
-    return [{"name": name, "database": db} for name, db in (await _dataset_names()).items()]
+    return [{"name": name, "database": db, "title": title} for name, (db, title) in (await _datasets()).items()]
 
 
 @mcp.tool(annotations=READ_ONLY)

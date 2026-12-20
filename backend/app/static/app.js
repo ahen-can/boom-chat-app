@@ -3,7 +3,7 @@
 // piece of text goes on screen as text (textContent), never as HTML: headlines, SQL and
 // sample values come from the model and the data, so they're treated as untrusted.
 import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow,
-         readRetryDelay, isLostConnection } from "./view.js";
+         readRetryDelay, isLostConnection, datasetChoices } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const EVENT_TYPES = ["status", "model_note", "tool_call_started", "tool_call_finished", "waiting_for_model",
@@ -119,7 +119,7 @@ $("ask-form").addEventListener("submit", (e) => {
 
 async function loadDatasets() {
   const list = await (await fetch("/api/datasets")).json();
-  $("dataset").replaceChildren(...list.map((d) => el("option", { value: d.name }, `${d.title} (${d.name})`)));
+  $("dataset").replaceChildren(...datasetChoices(list).map((c) => el("option", { value: c.value }, c.label)));
 }
 
 async function loadSaved() {

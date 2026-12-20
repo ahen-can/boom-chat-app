@@ -7,7 +7,7 @@ Datasets live in their own databases (`ds_music`, `ds_pagila`) and are never wri
 |---|---|---|
 | name | text PK | `music`, `pagila`; maps to database `ds_<name>` |
 | title | text | display name |
-| status | text | `ready` / `loading` / `error` |
+| status | text | `ready` / `missing` (no longer listed by the MCP server; D60) |
 | attached_at | timestamptz | |
 
 ## dataset_profiles

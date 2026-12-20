@@ -157,7 +157,8 @@ class FakeMcp(FakeTools):
 
     def __init__(self, results: dict[str, Any] | None = None, *, unavailable: bool = False):
         from app.agent.tools import LOCAL_TOOL_SCHEMAS
-        super().__init__({"list_tables": FAKE_TABLES, "describe_table": FAKE_TRACKS,
+        super().__init__({"list_datasets": [{"name": "music", "database": "ds_music", "title": None}],
+                          "list_tables": FAKE_TABLES, "describe_table": FAKE_TRACKS,
                           "run_query": {"columns": ["n"], "rows": [[3]], "row_count": 1, "truncated": False},
                           **(results or {})})
         self.schemas = [RUN_QUERY_SCHEMA, *LOCAL_TOOL_SCHEMAS]

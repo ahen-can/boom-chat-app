@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow,
-         READ_RETRY_MS, readRetryDelay, isLostConnection }
+         READ_RETRY_MS, readRetryDelay, isLostConnection, datasetChoices }
   from "../../app/static/view.js";
 
 const ev = (id, type, data) => ({ id: String(id), type, data });
@@ -301,4 +301,13 @@ test("a server event named error is not a lost connection", () => {
 test("reading the finished run is retried every second for 4 s, then less often, so a restart can't strand the page", () => {
   assert.deepEqual(READ_RETRY_MS, [1000, 1000, 1000, 1000, 2000, 4000, 8000]);
   assert.deepEqual([0, 3, 4, 6, 40].map(readRetryDelay), [1000, 1000, 2000, 8000, 8000]);
+});
+
+test("the dataset menu offers only datasets that can be asked about (D60)", () => {
+  const list = [{ name: "music", title: "Listening history (bundled)", status: "ready" },
+                { name: "gone", title: "gone", status: "missing" },
+                { name: "pagila", title: "DVD rental (Pagila sample)", status: "ready" }];
+  assert.deepEqual(datasetChoices(list), [
+    { value: "music", label: "Listening history (bundled) (music)" },
+    { value: "pagila", label: "DVD rental (Pagila sample) (pagila)" }]);
 });

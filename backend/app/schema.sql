@@ -7,9 +7,14 @@
 CREATE TABLE IF NOT EXISTS datasets (
     name        text PRIMARY KEY CHECK (name ~ '^[a-z][a-z0-9_]*$'),
     title       text NOT NULL,
-    status      text NOT NULL DEFAULT 'ready' CHECK (status IN ('ready', 'loading', 'error')),
+    status      text NOT NULL DEFAULT 'ready',  -- ready / missing (D60; the check is set below)
     attached_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- D60: 'missing' = the MCP server no longer lists it. Replaces the unused 'loading'/'error'.
+-- Dropped and added on every start, so an existing database gets the new check too.
+ALTER TABLE datasets DROP CONSTRAINT IF EXISTS datasets_status_check;
+ALTER TABLE datasets ADD CONSTRAINT datasets_status_check CHECK (status IN ('ready', 'missing'));
 
 -- What discovery found: tables, columns, samples, ambiguity flags. Rebuilt when the
 -- fingerprint (a hash of the table/column/type list) changes.

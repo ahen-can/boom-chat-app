@@ -23,7 +23,7 @@ In the page, press **Run** on the saved playlist question, or type your own. A r
 docker compose run --rm backend pytest
 ```
 
-This runs every backend test, including the web page's logic tests, with no API key and no credits: the model is replaced by a scripted fake. It covers the playlist rule (`test_rule.py`), duplicate requests (`test_idempotency.py`) and the limit of 2 model calls at a time (`test_concurrency.py`). The tool server has its own tests: `docker compose run --rm mcp pytest`. The demo batch script is tested inside the database container, on a throwaway copy of the data: `docker compose exec db /admin/test-add-batch.sh`.
+This runs every backend test, including the web page's logic tests, with no API key and no credits: the model is replaced by a scripted fake. It covers the playlist rule (`test_rule.py`), duplicate requests (`test_idempotency.py`) and the limit of 2 model calls at a time (`test_concurrency.py`). The tool server has its own tests: `docker compose run --rm mcp pytest`. The demo batch script is tested inside the database container, on a throwaway copy of the data: `docker compose exec db /admin/test-add-batch.sh`. So is the attach command: `docker compose exec db /admin/test-attach-dataset.sh`. `bash scripts/test-own-dataset.sh` attaches a small dataset with unfamiliar names, checks that it is listed and that the rule check works from the model's field mapping alone, then removes it.
 
 ## Try it without credits
 
@@ -56,6 +56,17 @@ docker compose exec backend show-run <run-id>
 `run-question` exits 0 when the run succeeded, 2 when the rule check failed, 3 when the model needs an answer from you, and 1 when the run failed. It resends a lost request with the same Idempotency-Key, so a dropped connection never makes a second run, and it resumes a dropped trace where it stopped.
 
 The demo batch adds new listening history: `docker compose exec db /admin/add-batch.sh` adds the artist Wild Tides with 6 tracks and 40 of Asha's plays in the last 2 days (`datasets/music/DATASET.md`). It refuses to run twice. Saved question 2 ("my most-played artists in the last 2 days") must then answer differently: Wild Tides leads with 15 plays.
+
+## Attach another dataset
+
+Any PostgreSQL dataset in plain SQL (`pg_dump`'s default output) can be attached. Put the files in `datasets/`, then:
+
+```bash
+docker compose exec db /admin/attach-dataset.sh pagila        # the bundled DVD-rental sample
+docker compose exec db /admin/attach-dataset.sh myshop /datasets/myshop/dump.sql --title "My shop"
+```
+
+The name becomes the database `ds_<name>`. The command refuses a name that exists, loads everything in one transaction (a failed load leaves nothing behind), and gives the model's tools read access only, whatever the dump grants. Reload the page and the dataset is in the list. The model finds its tables and columns itself, so no code or schema file is needed. The files run as the database superuser, like any restore, so attach only dumps you trust.
 
 ## How it works
 
@@ -91,7 +102,7 @@ Asking you when a column's meaning is unclear is built too: the app flags column
 
 Restarts are handled: when the backend is told to stop, it ends the runs in progress at once, so no model call starts after the stop signal, and the page and the command line show what happened and whether a call may have been billed. Runs found unfinished at start-up (after a crash) end the same way, and queued runs start again. `docker compose restart backend` takes about 2 s.
 
-Next: attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Attaching another dataset is built: the command above, the page and runs pick the new dataset up, and a test proves the rule check works on unfamiliar names. Next: tuning which columns are flagged as ambiguous on Pagila, and a real-model run on it. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 
 ## Where the docs are
 
