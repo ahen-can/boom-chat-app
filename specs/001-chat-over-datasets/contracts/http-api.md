@@ -5,21 +5,32 @@ Errors are `{"error": "<code>", "message": "<one sentence>"}`, except FastAPI's 
 
 ## Runs
 ### `POST /api/runs`
-Body: `{ "question": str, "dataset": str, "rule": obj|null, "origin": "web"|"cli"|"api" }`
+Body: `{ "question": str, "dataset": str, "rule": obj|null, "origin": "web"|"cli"|"api", "conversation_id": uuid|null }`
+
+Without `conversation_id` the run starts a new conversation and is its turn 1; `dataset` is then required. With `conversation_id` it is the conversation's next turn (D62): `dataset` may be left out (the conversation's is used) and `rule` must be null. The request hash leaves `conversation_id` out when it is absent.
 - **202** `{run}`: created, status `queued`
 - **200** `{run}`: same key and same body seen before; returns the original run (its result too, once finished)
 - **422**: same key with a different body (`{"error":"idempotency_key_reused"}`), or validation failure
 - **422**: `{"error":"unknown_dataset"}` when the dataset isn't attached
 - **400**: missing, empty or over-200-character `Idempotency-Key` (`{"error":"missing_idempotency_key"}`)
+- **404** `conversation_not_found`; **422** `dataset_mismatch` (a follow-up naming another dataset), **422** `rule_on_follow_up`
+- **409** `{"error":"turn_in_progress","run_id":...}`: the conversation's last turn is `queued`, `running`, `waiting_for_model` or `needs_clarification`. A retry of the request that made that turn (same key, same body) gets **200** with its run instead: the key is checked first. Concurrent follow-ups on one conversation are handled one at a time (a row lock on the conversation), so at most one becomes the next turn.
 
 ### `POST /api/questions/{id}/runs`
-Body: `{ "origin": "web"|"cli" }`. Same responses. Runs the saved question's current text, dataset and rule. **404** `question_not_found`. The request hash covers `{saved_question_id, origin}`, so a retry still matches if the question's text was edited in between.
+Body: `{ "origin": "web"|"cli" }`. Same responses; each run starts its own conversation. Runs the saved question's current text, dataset and rule. **404** `question_not_found`. The request hash covers `{saved_question_id, origin}`, so a retry still matches if the question's text was edited in between.
 
 ### `GET /api/runs?limit=50&question_id=`
 `{ runs: [run object] }`, newest first: each is the run object below (the answer's headline is `answer.headline`, a failure's text is `failure.message`), without the events.
 
 ### `GET /api/runs/{id}`
 The full run: answer, rule_check, failure, and every event.
+
+## Conversations (D62)
+### `GET /api/conversations?limit=50`
+`{ conversations: [{id, dataset, title, created_at, turns, last_status, last_run_id, last_activity}] }`, newest activity (the last turn's creation) first. `title` is the first question.
+
+### `GET /api/conversations/{id}`
+`{id, dataset, title, created_at, runs: [run object + events]}`, turns in order. **404** `conversation_not_found`.
 
 ### `GET /api/runs/{id}/events` (SSE)
 `text/event-stream`. Each message is `id: <seq>`, `event: <type>`, `data: <payload json>`.
@@ -58,5 +69,6 @@ Added in Phase 3 (built): `model_gate: {limit, in_flight, waiting, peak}` and `r
 { "id": "uuid", "status": "running", "origin": "cli", "question": "...", "dataset": "music",
   "saved_question_id": 1, "created_at": "...", "started_at": "...", "finished_at": null,
   "rule": null, "answer": null, "rule_check": null, "failure": null, "model_calls": 2,
-  "tokens": {"prompt": 1840, "completion": 310, "cached": 512} }
+  "tokens": {"prompt": 1840, "completion": 310, "cached": 512},
+  "conversation_id": "uuid", "turn": 1 }
 ```

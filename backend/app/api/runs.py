@@ -1,6 +1,7 @@
 """HTTP routes for runs (contracts/http-api.md).
 
-  POST /api/runs                  ask a question             202 new | 200 repeat | 422 | 400
+  POST /api/runs                  ask a question, or a follow-up in a conversation
+                                  202 new | 200 repeat | 422 | 400 | 404 | 409
   POST /api/questions/{id}/runs   run a saved question       same responses
   GET  /api/runs                  history, newest first
   GET  /api/runs/{id}             one run, with its whole trace
@@ -8,6 +9,9 @@
 Both POSTs require an Idempotency-Key header (see runs/service.py for why). They answer
 straight away; the run itself happens in the background (runs/executor.py). The run is
 started only after its row is committed, so the background task is sure to find it.
+
+Every run belongs to a conversation (D62): a question without conversation_id starts
+one, a saved question's run always starts one, and conversation_id adds the next turn.
 """
 
 from __future__ import annotations
@@ -18,24 +22,41 @@ from typing import Any, Literal
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.datasets import registry
-from app.runs.service import IdempotencyKeyReused, InvalidIdempotencyKey, create_run
+from app.runs.service import (ConversationNotFound, DatasetMismatch, IdempotencyKeyReused, InvalidIdempotencyKey,
+                              TurnInProgress, create_run)
 
 router = APIRouter(prefix="/api")
 
 # What a client sees of a run. Internal columns (the key, the hash, the model
 # conversation) stay out.
 RUN_FIELDS = ["id", "status", "origin", "question", "dataset", "saved_question_id", "rule", "created_at",
-              "started_at", "finished_at", "answer", "rule_check", "failure", "model_calls", "tokens"]
+              "started_at", "finished_at", "answer", "rule_check", "failure", "model_calls", "tokens",
+              "conversation_id", "turn"]
 
 
 class RunRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    dataset: str = Field(min_length=1, max_length=100)
+    dataset: str | None = Field(default=None, min_length=1, max_length=100)  # a follow-up takes its conversation's
     rule: dict[str, Any] | None = None
     origin: Literal["web", "cli", "api"] = "api"
+    conversation_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _dataset_for_new_conversations(self) -> "RunRequest":
+        if self.conversation_id is None and self.dataset is None:
+            raise ValueError("dataset is required unless conversation_id is given")
+        return self
+
+    def client_body(self) -> dict[str, Any]:
+        """What the request hash covers. conversation_id is left out when absent, so a plain
+        question hashes as it did before conversations existed."""
+        body = self.model_dump(mode="json")
+        if body["conversation_id"] is None:
+            del body["conversation_id"]
+        return body
 
 
 class SavedRunRequest(BaseModel):
@@ -59,6 +80,14 @@ async def _create(request: Request, key: str | None, client_body: dict[str, Any]
         return _error(400, "missing_idempotency_key", str(e))
     except IdempotencyKeyReused as e:
         return _error(422, "idempotency_key_reused", str(e))
+    except ConversationNotFound as e:
+        return _error(404, "conversation_not_found", str(e))
+    except DatasetMismatch as e:
+        return _error(422, "dataset_mismatch", str(e))
+    except TurnInProgress as e:
+        return JSONResponse({"error": "turn_in_progress", "run_id": str(e.run_id),
+                             "message": "Wait for the previous answer, or answer its question, before asking the next."},
+                            status_code=409)
     # The connection block above has ended, so the new row is committed. Now start it.
     if result.created:
         ctx.executor.start(result.run["id"])
@@ -69,10 +98,14 @@ async def _create(request: Request, key: str | None, client_body: dict[str, Any]
 async def post_run(body: RunRequest, request: Request,
                    idempotency_key: str | None = Header(default=None)) -> JSONResponse:
     ctx = request.app.state.ctx
-    if not await registry.is_ready(ctx.pool, ctx.executor.tools_factory, body.dataset):  # D60
+    if body.conversation_id is not None:
+        if body.rule is not None:  # D62: only a saved question's run is rule-checked
+            return _error(422, "rule_on_follow_up", "A follow-up can't carry a rule. Save it as a question to add one.")
+    elif not await registry.is_ready(ctx.pool, ctx.executor.tools_factory, body.dataset):  # D60
         return _error(422, "unknown_dataset", f"No dataset called {body.dataset!r}. GET /api/datasets lists them.")
-    return await _create(request, idempotency_key, body.model_dump(), question=body.question,
-                         dataset=body.dataset, rule=body.rule, origin=body.origin)
+    return await _create(request, idempotency_key, body.client_body(), question=body.question,
+                         dataset=body.dataset, rule=body.rule, origin=body.origin,
+                         conversation_id=body.conversation_id)
 
 
 @router.post("/questions/{question_id}/runs")

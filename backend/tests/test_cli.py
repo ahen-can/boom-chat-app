@@ -13,7 +13,7 @@ import pytest
 
 from app import cli
 from fakes import FakeModel, answer_reply, tool_reply
-from harness import running_app
+from harness import running_app, wait_for_status
 
 pytestmark = pytest.mark.skipif("APP_DSN" not in os.environ, reason="needs the Compose database")
 
@@ -183,6 +183,24 @@ async def test_no_follow_prints_the_run_and_returns_at_once(fresh_schema):
         code = await cli.run_question(PLAIN, client=client_for(app)[0], out=out, follow=False, sleep=no_wait)
         model.release_all()
     assert code == 0 and "run " in out.getvalue()
+
+
+async def test_show_run_names_the_conversation_and_turn(fresh_schema):
+    # D62: every run belongs to a conversation; a follow-up says which turn it is.
+    model = FakeModel(default=answer_reply("Done."))
+    async with running_app(model, schema=fresh_schema) as (plain, app):
+        client = client_for(app)[0]
+        await cli.run_question(PLAIN, client=client, out=io.StringIO(), sleep=no_wait)
+        first = (await runs_in(plain))[0]
+        r = await plain.post("/api/runs", json={"question": "And before that?", "conversation_id": first["conversation_id"]},
+                             headers={"Idempotency-Key": "follow-up-1"})
+        second = await wait_for_status(plain, r.json()["id"])
+        one, two = io.StringIO(), io.StringIO()
+        assert await cli.show_run(first["id"], client=client, out=one) == 0
+        assert await cli.show_run(second["id"], client=client, out=two) == 0
+    short = first["conversation_id"][:8]
+    assert f"turn 1 of conversation {short}" in one.getvalue()
+    assert f"turn 2 of conversation {short}" in two.getvalue()
 
 
 async def test_list_show_and_questions(fresh_schema):

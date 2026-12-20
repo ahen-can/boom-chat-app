@@ -301,6 +301,8 @@ async def show_run(run_id: str, *, client: httpx.AsyncClient, out: TextIO = sys.
         return 1
     run = r.json()
     print(f"run {run['id']}  {_when(run['created_at'])} · from {run['origin']} · {run['dataset']}", file=out)
+    if run.get("conversation_id"):  # D62
+        print(f"turn {run['turn']} of conversation {run['conversation_id'][:8]}", file=out)
     print(f"question: {run['question']}", file=out)
     clarification = None
     for e in run.get("events") or []:

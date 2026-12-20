@@ -73,6 +73,28 @@ CREATE INDEX IF NOT EXISTS runs_created_idx  ON runs (created_at DESC);
 CREATE INDEX IF NOT EXISTS runs_question_idx ON runs (saved_question_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS runs_status_idx   ON runs (status);
 
+-- Follow-up questions (D62). A conversation is a thread of runs on one dataset; each turn
+-- is an ordinary run. Its title is the first question.
+CREATE TABLE IF NOT EXISTS conversations (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    dataset    text NOT NULL,
+    title      text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+-- DEFERRABLE: a new conversation's first run is inserted before the conversation row, in
+-- the same transaction (runs/service.py), so a retried request never leaves an empty
+-- conversation behind. Postgres checks the reference at commit.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS conversation_id uuid
+    REFERENCES conversations(id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS turn integer CHECK (turn > 0);
+CREATE UNIQUE INDEX IF NOT EXISTS runs_conversation_turn_idx ON runs (conversation_id, turn);
+-- Runs from before conversations existed each become a one-turn conversation, reusing the
+-- run's id. Only rows still without a conversation are touched, so this is safe on every start.
+INSERT INTO conversations (id, dataset, title, created_at)
+    SELECT id, dataset, question, created_at FROM runs WHERE conversation_id IS NULL
+ON CONFLICT (id) DO NOTHING;
+UPDATE runs SET conversation_id = id, turn = 1 WHERE conversation_id IS NULL;
+
 -- The trace: one row per step, numbered 1, 2, 3... within a run. Stored (not only
 -- streamed), so every run, including CLI runs, has its trace in history. `seq` is also
 -- the SSE event id, so a reconnecting client can ask for "everything after 7".

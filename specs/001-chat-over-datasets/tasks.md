@@ -181,6 +181,15 @@ Built 2026-12-20 (D60): `attach-dataset.sh` with `test-attach-dataset.sh` writte
 
 Real check 2026-12-20 (run 04c68b44, 3 model calls, ₹0.14): "Which 3 film categories earned the most rental revenue?" The model asked about `payment.amount` on its first call (D55, D61); "US dollars" was clicked on the page; it queried `payment` (not its partitions) and answered Sports $5,314.21, Sci-Fi $4,756.98, Animation $4,656.30 in a table labelled USD, matching a direct query. Noted for later: the dataset menu doesn't follow the run being shown; USD values aren't padded to 2 decimals.
 
+## Follow-up questions in a chat thread (D62)
+
+Added 2026-12-20, after rereading the original brief: it says "chat app" three times, and the build so far answers single questions. Comes before Phase 9 so the demo and the write-up show it.
+
+- [x] T059 Conversations and turns: `conversations` table, `conversation_id` and `turn` on runs (runs from before get a one-turn conversation on start), `POST /api/runs` with `conversation_id`, 409 `turn_in_progress` while the last turn is unfinished (a same-key retry is checked first), 422 `dataset_mismatch` and `rule_on_follow_up`, `GET /api/conversations` and `GET /api/conversations/{id}`, `show-run` names the conversation and turn. (Done 2026-12-20: 16 tests in `test_conversations.py` and 1 in `test_cli.py`, written first and seen failing for the right reason (no `conversation_id`, no routes). The conversation tests ran 30 times in a row with no failure. Deliberate breaks caught 9 of 9: no row lock (caught 10 of 10 runs), the 409 checked before the retry, a clarification not blocking, a conversation row written for a retried request (the test that caught it was added after reading the code: an empty conversation wouldn't show in the list), the dataset not checked, a rule allowed, no migration of old runs, the list ordered by creation, only `running` blocking. The live database's 14 runs each became a one-turn conversation.)
+- [ ] T060 Context for follow-ups: the last 10 turns (question, then headline, notes, selection labels and at most 20 table rows, or "no answer" with the failure message) as text inside the new turn's user message, with a note that numbers were true when each turn ran; the system prompt unchanged. Follow-ups not rule-checked; `submit_answer` gains `standalone_question` for turns after the first
+- [ ] T061 Page: the thread (question, answer card, foldable trace per turn), the input at the bottom, disabled while the last turn is unfinished, "New chat", the dataset menu only on a new chat, History by conversation, `#run=` links opening their turn in the thread, Save on a follow-up prefilled with its standalone question
+- [ ] T062 Real check: a 3-turn conversation on the page, with cost; restart during a turn
+
 ## Phase 9: User Story 7 and polish
 
 - [ ] T050 README: prerequisites, one-command start, client URL, run a saved question (`docker compose exec backend run-question 1`), run the tests, attach-dataset, add-batch, troubleshooting

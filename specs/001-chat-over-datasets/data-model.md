@@ -55,8 +55,20 @@ Datasets live in their own databases (`ds_music`, `ds_pagila`) and are never wri
 | model_calls | int | count |
 | tokens | jsonb | prompt / completion / cached totals |
 | created_at, started_at, finished_at | timestamptz | |
+| conversation_id | uuid → conversations | set on every run (D62); the reference is checked at commit, so a new conversation's first run can be inserted before the conversation row |
+| turn | int > 0 | 1, 2, 3... within the conversation |
 
-Indexes: `(created_at desc)`, `(saved_question_id, created_at desc)`, `(status)`.
+Indexes: `(created_at desc)`, `(saved_question_id, created_at desc)`, `(status)`, UNIQUE `(conversation_id, turn)`.
+
+## conversations (D62)
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| dataset | text | fixed for the whole conversation |
+| title | text | the first question |
+| created_at | timestamptz | |
+
+A new turn is allowed only when the last turn is finished (`succeeded`, `succeeded_rule_failed` or `failed`). Runs from before conversations existed get a one-turn conversation on start, reusing the run's id.
 
 ## run_events (the trace)
 | Field | Type | Notes |

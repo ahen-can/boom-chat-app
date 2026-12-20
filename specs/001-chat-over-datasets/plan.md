@@ -138,7 +138,7 @@ backend/
 │   ├── config.py
 │   ├── db.py                # pool + schema.sql
 │   ├── schema.sql
-│   ├── api/                 # runs, questions, datasets, status routes; SSE
+│   ├── api/                 # runs, conversations (D62), questions, datasets, status routes; SSE
 │   ├── runs/                # service (idempotent create), executor, recovery, events
 │   ├── agent/               # loop.py, model.py (SarvamModel), gate.py (ModelGate), prompts.py, tools.py (MCP client)
 │   ├── rules/               # playlist.py (check_playlist), verify.py (re-query via read-only path)
