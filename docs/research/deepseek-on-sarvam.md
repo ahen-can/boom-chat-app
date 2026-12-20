@@ -106,3 +106,24 @@ The first of these runs showed the page stuck on "connection lost, reconnecting�
 
 Run 04c68b44: "Which 3 film categories earned the most rental revenue?" on the attached Pagila sample, after D61 cut its flags from 19 to 8. The first call was `ask_user_clarification` on `payment.amount` (options: US dollars, another currency, not sure). After "US dollars" was clicked, one query joined payment, rental, inventory, film_category and category, and the answer was a comparison table with units (USD, count). The totals match a direct query. 3 model calls, ₹0.14.
 
+
+## Follow-up check, 2026-12-20: a 5-turn chat on the page, with a restart (T062, D62)
+
+Conversation `83d49c03`, on music, typed into the page in a browser (Enter in the question box).
+
+| Turn | Run | Question | Model calls | Prompt tokens (cached) | Output tokens | Cost | Result |
+|---|---|---|---|---|---|---|---|
+| 1 | 7abb9366 | "I am Asha (listener handle asha_commutes). Who were my most-played artists in the last 2 days?" | 5 | 22,349 (15,360) | 2,680 | ₹0.25 | Asked whether to use `played_at` or `logged_at`, because they rank artists differently (D55); "played_at" clicked. Wild Tides 6, then three at 3: matches a direct query |
+| 2 | e80fb914 | "And how about the last 7 days?" | 2 | 6,951 (3,456) | 1,030 | ₹0.11 | Read as the same question over 7 days, without asking about the time column again (the answer is stored per dataset). The Marble Compass 23, Kites Orchestra 16, Wild Tides 15: matches. Standalone: "Who were Asha's (listener handle asha_commutes) most-played artists in the last 7 days?" |
+| 3 | 129d58ef | "From those artists, make me a short list of songs I could play in about 10 minutes." | 3 | 18,561 (12,544) | 2,311 | ₹0.21 | "Those artists" read as turn 2's five; one song each, 621,856 ms = 10 min 22 s: songs, artists, lengths and total all match the database. One wrong claim in the notes: "three of the five" were played in the last 7 days, when all five were. Not rule-checked (a follow-up), so nothing flagged it |
+| 4 | 2f436020 | "Which of those songs is the longest, and by how much?" | 1 (+1 cut off) | 3,582 (3,072) | 130 | ₹0.02 | `docker compose restart backend` during its second model call: failed `interrupted_by_restart` 0.28 s after that call started; no call after the stop signal; the cut-off call may have been billed and has no recorded usage |
+| 5 | (same chat) | the same question again | 2 | 7,629 (6,912) | 799 | ₹0.06 | Silent Gravity, 58 s longer than the next: correct. Its message carried turn 4 as "No answer: The service stopped or restarted…" |
+
+Total about ₹0.64, plus the cut-off call in turn 4.
+
+What it shows:
+
+- **Follow-ups are understood in context**, from the carried text alone: "the last 7 days" (turn 2), "those artists" (turn 3), "those songs" (turn 5). Each standalone question was correct and complete.
+- **The carried turns are small and cached.** A first turn's first call was 2,766 prompt tokens; a follow-up's first call was 3,061 with one earlier turn and 3,278 with two, so the carried text added about 300 to 500 tokens (the measured worst case is about 2,700). Turn 4's only completed call had 3,072 of 3,582 tokens cached: the system prompt and the earlier turns, sent in the same order each time, are reused across turns.
+- **Unchecked answers can carry small errors.** Turn 3's numbers were right, but one sentence in its notes was wrong. That is the cost of choice 3a (follow-ups aren't rule-checked); the page says so where the first turn had a rule.
+- The trace records cached tokens only per run, not per call, so the cache can't be split call by call (noted in to-check-later).

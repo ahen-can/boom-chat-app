@@ -221,3 +221,30 @@ async def test_the_eleventh_follow_up_drops_the_first_turn(fresh_schema):
     assert positions == sorted(positions), "oldest first, and the new question last"
     assert msg.rstrip().endswith("Finish by calling submit_answer, with the headline first.")
     assert msg.count("Question number 12?") == 1, "the new question appears once, after the block"
+
+
+@needs_db
+async def test_a_restart_during_a_follow_up(fresh_schema):
+    # Recovery (D58) treats a follow-up like any run: the interrupted turn fails, a retry of
+    # its request gets it back, and the chat carries on, telling the model the turn had no answer.
+    first = FakeModel([answer_reply("Wild Tides."), tool_reply("run_query", {"dataset": "music", "sql": "SELECT 1"})])
+    turn2_key = key()
+    async with running_app(first, schema=fresh_schema) as (client, _):
+        one = await ask(client, "Top artists this week?")
+        first.hold = True
+        body = {"question": "And last week?", "conversation_id": one["conversation_id"], "origin": "web"}
+        two = (await client.post("/api/runs", json=body, headers=turn2_key)).json()
+        await first.wait_until(lambda: first.held == 1)  # turn 2's model call is in flight: stop now
+    first.release_all()
+
+    second = FakeModel(default=answer_reply("Ember Gardens."))
+    async with running_app(second, schema=fresh_schema) as (client, _):
+        interrupted = (await client.get(f"/api/runs/{two['id']}")).json()
+        retried = await client.post("/api/runs", json=body, headers=turn2_key)
+        three = await ask(client, "And last week, again?", one["conversation_id"])
+    assert interrupted["status"] == "failed" and interrupted["failure"]["type"] == "interrupted_by_restart"
+    assert retried.status_code == 200 and retried.json()["id"] == two["id"]
+    assert three["turn"] == 3 and three["status"] == "succeeded"
+    msg = first_user_message(second.calls[0])
+    assert "No answer: The service stopped or restarted" in msg
+    assert second.started == 1, "only turn 3 called the model after the restart"
