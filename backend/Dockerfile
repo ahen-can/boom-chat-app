@@ -11,4 +11,5 @@ COPY app ./app
 COPY tests ./tests
 COPY demo ./demo
 EXPOSE 8000
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# app.serve wraps uvicorn so runs stop as soon as a stop signal arrives (D59).
+CMD ["python", "-m", "app.serve"]

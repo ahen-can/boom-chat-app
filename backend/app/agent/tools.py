@@ -172,7 +172,8 @@ class McpTools:
             except BaseException as e:  # closing a finished session must not hide the run's outcome
                 if isinstance(e, (KeyboardInterrupt, SystemExit)):
                     raise
-                log.warning("closing the MCP session failed: %s", _first_error(e))
+                if not isinstance(e, asyncio.CancelledError):  # a run cancelled at shutdown (D59) is expected
+                    log.warning("closing the MCP session failed: %s", _first_error(e))
 
     async def call(self, name: str, arguments: dict[str, Any]) -> Any:
         if name not in self._tools:

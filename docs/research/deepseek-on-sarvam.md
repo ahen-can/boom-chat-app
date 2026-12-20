@@ -82,5 +82,23 @@ Run 26a021bb, the playlist question from the CLI in a separate container (so the
 - The CLI reconnected with `Last-Event-ID`, printed the catalogue message ("The service restarted while this run was in progress. … no second paid call was made. Run the question again.") and exited 1. The browser reconnected by itself and showed the same message, with the detail only in the trace.
 - The run records 6 model calls; the 7th, cut off, has no recorded usage but may have been billed, as the message says. Cost ₹0.27.
 
-Finding: open streams make a planned restart slow and let the old process keep paying for calls whose results are thrown away. uvicorn's `--timeout-graceful-shutdown` (0.58.0 has it) would end the wait after a few seconds; proposed, not built.
+Finding: open streams make a planned restart slow and let the old process keep paying for calls whose results are thrown away. The message's "so no second paid call was made" was untrue here: 5 calls came after the stop signal. Fixed by D59, below.
+
+## Phase 7 fix (D59), 2026-12-20: stop the runs when the stop begins
+
+uvicorn 0.58 (`uvicorn/server.py`): the signal handler only sets `should_exit`; the main loop sees it within 0.1 s and calls `Server.shutdown()`, which closes the listening socket, then waits for open connections (forever unless `timeout_graceful_shutdown` is set), and only then sends the app its lifespan shutdown. So the app learned about the stop only after every stream had closed.
+
+`app.serve.AppServer` overrides `shutdown()` to call the app first: cancel every run task (a call in flight is cut off, not awaited), mark the runs failed with their `error` event in one transaction, then set a flag that makes the live streams close. Then uvicorn's own shutdown runs, with a 3 s `timeout_graceful_shutdown` as a backstop.
+
+Real restarts after the fix, each sent while a call was in flight:
+
+| Run | Restart took | Last call started | Restart sent | Run failed at | Cost |
+|---|---|---|---|---|---|
+| 5983463c | 2.3 s | 03:29:46.407 | 03:29:47.159 | 03:29:47.651 | ₹0.06 |
+| 0a132860 | 1.9 s | 03:44:22.467 | 03:44:22.851 | 03:44:23.180 | ₹0.01 |
+| 4b165a57 | 2.4 s | 03:45:21.170 | 03:45:22.265 | 03:45:22.888 | ₹0.04 |
+
+No call started after a restart was sent. The CLI exited 1 with the corrected message each time.
+
+The first of these runs showed the page stuck on "connection lost, reconnecting…". A browser check against the fake server (`tests/serve_fake.py`, stopped and started again) found why. A bare EventSource reconnects every 3 s as it should, so the browser wasn't at fault. The page had two faults. A run's failure arrives as a server event named `error`, which EventSource also passes to `onerror`, so the page wrote "connection lost". Then `end` arrived and the page read the finished run once, while the server was going down; that read failed and nothing retried it. Fixed: `onerror` ignores events that carry data, and the final read is retried (once a second for 4 s, then less often). The run 4b165a57 page went from "loading the result" to the failure message on its own.
 

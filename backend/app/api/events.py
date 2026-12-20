@@ -77,4 +77,8 @@ async def run_events(request: Request, start: tuple[uuid.UUID, int] = Depends(_s
         if run["status"] in ENDS_STREAM:
             yield ServerSentEvent(event="end", data={"status": run["status"]})
             return
+        if request.app.state.stopping:
+            # The server is stopping (D59): close without `end`, so the page and the CLI
+            # reconnect to the next server and resume from the last id they saw.
+            return
         await asyncio.sleep(POLL_SECONDS)

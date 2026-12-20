@@ -25,6 +25,7 @@ The full run: answer, rule_check, failure, and every event.
 `text/event-stream`. Each message is `id: <seq>`, `event: <type>`, `data: <payload json>`.
 - Honours the `Last-Event-ID` header and the `?after=` parameter, replaying later events from the database.
 - Ends with `event: end` once the run is terminal or `needs_clarification`.
+- When the backend is stopping it closes open streams without `end` (D59), after the runs in progress have been marked failed. A client reconnects with `Last-Event-ID` to the next backend and gets the rest, then `end`.
 - If both are given, `Last-Event-ID` wins (a reconnecting browser sends it but keeps its first URL). A non-numeric `Last-Event-ID` is **422** `{"error":"bad_last_event_id"}`; an unknown run is **404** `{"error":"run_not_found"}`. Both are answered before the stream opens.
 - `end` carries `data: {"status": ...}` and no `id`. A `: ping` comment is sent after 15 s without a message. Built in step 4h (D47).
 

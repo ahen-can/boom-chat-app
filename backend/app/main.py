@@ -16,6 +16,7 @@ Routes so far:
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from importlib import metadata, resources
@@ -48,6 +49,9 @@ def _version() -> str:
         return metadata.version("boom-backend")
     except metadata.PackageNotFoundError:
         return "dev"
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -89,6 +93,16 @@ def create_app(settings: Settings | None = None, *, model: Model | None = None,
         executor = Executor(pool, the_model, gate, redact, settings=settings, tools_factory=tools_factory, **extra)
         app.state.ctx = AppContext(settings, pool, the_model, redact, gate, executor)
         await recover(pool, executor, redact)  # before serving: unfinished runs from a previous process (D58)
+
+        async def begin_stop() -> None:
+            """Called by app.serve.AppServer as soon as uvicorn begins to stop (D59), long
+            before the lifespan shutdown below, which waits for open streams to close."""
+            stopped = await executor.stop_now()
+            app.state.stopping = True  # after the runs are marked, so streams deliver that first
+            log.warning("stopping: %d running run(s) ended as interrupted", stopped)
+
+        app.state.begin_stop = begin_stop
+        app.state.stopping = False
         try:
             yield
         finally:

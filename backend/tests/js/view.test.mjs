@@ -4,7 +4,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow }
+import { RETRY_DELAYS_MS, SHORT_CHARS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow,
+         READ_RETRY_MS, readRetryDelay, isLostConnection }
   from "../../app/static/view.js";
 
 const ev = (id, type, data) => ({ id: String(id), type, data });
@@ -288,4 +289,16 @@ test("the page never puts text on screen as HTML", () => {
     const src = readFileSync(new URL(`../../app/static/${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write/, file);
   }
+});
+
+// Found in the Phase 7 restart check (D59): the page stuck on "connection lost, reconnecting…".
+test("a server event named error is not a lost connection", () => {
+  // EventSource sends a server `event: error` to onerror too; only the browser's own error has no data.
+  assert.equal(isLostConnection({ type: "error", data: '{"type": "interrupted_by_restart"}' }), false);
+  assert.equal(isLostConnection({ type: "error" }), true);
+});
+
+test("reading the finished run is retried every second for 4 s, then less often, so a restart can't strand the page", () => {
+  assert.deepEqual(READ_RETRY_MS, [1000, 1000, 1000, 1000, 2000, 4000, 8000]);
+  assert.deepEqual([0, 3, 4, 6, 40].map(readRetryDelay), [1000, 1000, 2000, 8000, 8000]);
 });

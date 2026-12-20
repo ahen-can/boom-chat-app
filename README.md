@@ -89,7 +89,9 @@ Built: asking and live tracing in the page, the agent loop over read-only tools,
 
 Asking you when a column's meaning is unclear is built too: the app flags columns such as `tracks.length` (a number with no unit) and `plays.played_at`/`logged_at` (two timestamps), the model can pause the run to ask, you answer on the page, the same run continues, and the answer is remembered for the dataset.
 
-Next: recovery after a restart; attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Restarts are handled: when the backend is told to stop, it ends the runs in progress at once, so no model call starts after the stop signal, and the page and the command line show what happened and whether a call may have been billed. Runs found unfinished at start-up (after a crash) end the same way, and queued runs start again. `docker compose restart backend` takes about 2 s.
+
+Next: attaching another PostgreSQL dataset. `specs/001-chat-over-datasets/tasks.md` tracks each step.
 
 ## Where the docs are
 

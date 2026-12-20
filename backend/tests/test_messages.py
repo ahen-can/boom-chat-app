@@ -41,7 +41,10 @@ def test_no_bare_error_codes_or_jargon_lead_the_message(entry):
 
 def test_restart_message_answers_the_design_question():
     m = CATALOGUE["interrupted_by_restart"].message
-    assert "may have been billed" in m and "no second paid call" in m
+    # D59: accurate in every case, which test_shutdown.py proves for a planned stop.
+    assert "in flight when it stopped may have been billed" in m
+    assert "No call was made for this run after that" in m and "won't be retried automatically" in m
+    assert "second paid call" not in m  # the old wording; the real restart showed it misled
 
 
 def test_failure_record_and_unknown_type_fallback():

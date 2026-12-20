@@ -116,9 +116,10 @@ CATALOGUE: dict[str, Failure] = {
         ),
         Failure(
             "interrupted_by_restart",
-            "The service restarted while this run was in progress.",
+            "The service stopped or restarted while this run was in progress.",
             _NO_ANSWER,
-            "A model call that was in flight may have been billed. The run was not retried automatically, so no second paid call was made.",
+            # D59: true for a planned stop (tests/test_shutdown.py) and for a crash (the process is gone).
+            "The model call in flight when it stopped may have been billed. No call was made for this run after that, and it won't be retried automatically.",
             "Run the question again.",
         ),
         Failure(

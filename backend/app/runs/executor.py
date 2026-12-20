@@ -77,6 +77,7 @@ class Executor:
         self.tools_factory = tools_factory or (lambda: McpTools.connect(settings.mcp_url))
         self.check_rule = check_rule
         self._tasks: set[asyncio.Task] = set()
+        self.closing = False  # set when the server begins to stop: no new run starts (D59)
 
     @property
     def active(self) -> int:
@@ -84,9 +85,23 @@ class Executor:
 
     def start(self, run_id: Any) -> None:
         """Start the run in the background. Call only after the run's row is committed."""
+        if self.closing:
+            return  # stays `queued`; recovery starts it when the backend is back (D58)
         task = asyncio.create_task(self._run(run_id), name=f"run-{run_id}")
         self._tasks.add(task)  # keep a reference, or asyncio may garbage-collect it mid-run
         task.add_done_callback(self._tasks.discard)
+
+    async def stop_now(self) -> int:
+        """The server is stopping (D59, called by app.serve.AppServer within 0.1 s of the
+        signal): start nothing new, cancel every run (a model call in flight is cut off, not
+        awaited), then mark the interrupted runs failed while the database and the live
+        streams are still open, so watching clients get the message. Returns how many."""
+        self.closing = True
+        for task in list(self._tasks):
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        from app.runs.recovery import fail_interrupted
+        return await fail_interrupted(self.pool, self.redact, "the backend was stopping while this run was in progress")
 
     async def shutdown(self) -> None:
         """On server stop: cancel unfinished runs. runs/recovery.py marks them

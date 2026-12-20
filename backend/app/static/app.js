@@ -2,7 +2,8 @@
 // Logic lives in view.js (tested with Node); this file only fetches and draws. Every
 // piece of text goes on screen as text (textContent), never as HTML: headlines, SQL and
 // sample values come from the model and the data, so they're treated as untrusted.
-import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow } from "./view.js";
+import { RETRY_DELAYS_MS, shouldRetry, newTrace, applyEvent, answerView, shorten, historyRow,
+         readRetryDelay, isLostConnection } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const EVENT_TYPES = ["status", "model_note", "tool_call_started", "tool_call_finished", "waiting_for_model",
@@ -164,13 +165,25 @@ function follow(runId) {
       $("run-meta").textContent = `Status: ${trace.status ?? "queued"} · following live`;
     });
   }
-  source.onerror = () => {
+  source.onerror = (e) => {
+    if (!isLostConnection(e)) return;  // the run's own `error` event, handled above (D59)
     if (source) $("run-meta").textContent = `Status: ${trace.status ?? "queued"} · connection lost, reconnecting…`;
   };
 }
 
 async function showRun(runId, finished = false) {
-  const res = await fetch(`/api/runs/${runId}`);
+  let res = null;
+  for (let attempt = 0; ; attempt++) {
+    try { res = await fetch(`/api/runs/${runId}`); } catch { res = null; }
+    // A finished run must be drawn, so keep trying through a restart (D59).
+    if (!finished || (res && res.status < 500)) break;
+    $("run-meta").textContent = "Run finished · the backend is restarting, loading the result…";
+    await sleep(readRetryDelay(attempt));
+  }
+  if (!res) {
+    $("run-meta").textContent = "The backend could not be reached. Check that it's running (docker compose ps).";
+    return;
+  }
   if (!res.ok) {
     $("run-meta").textContent = `No run with id ${runId}.`;
     return;

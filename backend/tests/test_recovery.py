@@ -48,7 +48,7 @@ async def test_interrupted_runs_fail_with_the_catalogue_message_and_no_model_cal
     for run in runs:
         assert run["status"] == "failed"
         assert run["failure"]["type"] == "interrupted_by_restart"
-        assert "restarted" in run["failure"]["message"] and "second paid call" in run["failure"]["message"]
+        assert "restarted" in run["failure"]["message"] and "No call was made for this run after that" in run["failure"]["message"]
         assert run["finished_at"] is not None
         assert run["events"][-1]["type"] == "error"
         assert run["events"][-1]["payload"]["type"] == "interrupted_by_restart"

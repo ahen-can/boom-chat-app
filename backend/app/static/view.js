@@ -10,6 +10,18 @@ export const RETRY_DELAYS_MS = [500, 1000, 2000];
 // (provisional, D48: layout only).
 export const SHORT_CHARS = 200;
 
+// Reading a run is a GET, so repeating it is always safe. After `end` the page reads the
+// finished run once; if the backend is restarting at that moment (2 to 5 s, D59) the read
+// fails, so it tries again once a second for 4 s, which covers the restarts measured (1.9 to
+// 2.4 s for `docker compose restart`, up to about 5 s before requests are served); then it
+// slows down, and 8 s apart a page left open costs one request per 8 s.
+export const READ_RETRY_MS = [1000, 1000, 1000, 1000, 2000, 4000, 8000];
+export const readRetryDelay = (attempt) => READ_RETRY_MS[Math.min(attempt, READ_RETRY_MS.length - 1)];
+
+// EventSource delivers a server message named `error` (a run's failure) to onerror as well.
+// Only the browser's own connection error carries no data.
+export const isLostConnection = (e) => e.data === undefined;
+
 /** Retry only what may succeed with the same request: no answer at all, or a 5xx. */
 export function shouldRetry({ networkError = false, status = 0 } = {}) {
   return networkError || status >= 500;
