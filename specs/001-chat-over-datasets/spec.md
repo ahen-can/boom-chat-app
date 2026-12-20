@@ -150,6 +150,20 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 1. **Given** a fresh clone with `.env` in place, **When** the start command runs, **Then** the database is created and seeded once, and the client loads at the documented URL.
 2. **Given** a running system, **When** it restarts, **Then** the bundled dataset is not loaded a second time.
 
+### User Story 8 - Follow-up questions in a chat thread (Priority: P2, added 2026-12-20, D62)
+
+The answer appears in a chat. The user asks a follow-up ("And last week?") in the same thread, and the model answers it knowing the earlier questions and answers. "New chat" starts over, on any dataset.
+
+**Why this priority**: The brief says "chat app" three times; a rereading of it on 2026-12-20 showed that single questions don't meet that.
+
+**Independent Test**: Ask a question, then a follow-up that only makes sense in context; check that the follow-up is answered in context, that the thread shows both turns with their traces, and that a new question is refused while the last turn is unfinished.
+
+**Acceptance Scenarios**:
+
+1. **Given** a finished answer, **When** the user asks a follow-up, **Then** it becomes the next turn of the same conversation, on the same dataset, and the model sees the earlier turns' questions and answers (not their queries).
+2. **Given** a turn still running or waiting for a clarification answer, **When** another question is sent to that conversation, **Then** it is refused, and a retry of the request that made the running turn still gets that turn back.
+3. **Given** a follow-up, **When** it finishes, **Then** it is not checked against a rule (only a saved question's run is), and the page says so where the first turn had a rule.
+
 ### Edge Cases
 
 - A question unrelated to the dataset ("what time is the match?"): the system declines briefly and says what it can answer. No tool loop.
@@ -215,6 +229,13 @@ From a fresh clone, with the documented prerequisites and `SARVAM_API_KEY` set, 
 - **FR-032**: The backend MUST run under Docker Compose. With documented prerequisites and `SARVAM_API_KEY` set, one command from a fresh clone MUST start all services and serve the client.
 - **FR-033**: System MUST provide a command that adds a small, reproducible batch of records for the demo.
 - **FR-034**: The automated test suite MUST run with one documented command, without network access to the model provider or credits, and MUST cover the dataset rule, duplicate requests and the concurrency limit as specified in User Story 3.
+
+#### Follow-up questions (added 2026-12-20, D62)
+
+- **FR-035**: Every run MUST belong to a conversation on one dataset. A question without a conversation, and every saved-question run, MUST start a new one.
+- **FR-036**: A follow-up MUST be refused while the conversation's last turn is unfinished; a retry with the same key MUST still return its original run.
+- **FR-037**: A follow-up's first model message MUST carry the earlier turns' questions and short answers (at most 10 turns, provisional), never their tool calls or results.
+- **FR-038**: Follow-ups are not rule-checked (a known limitation, see D62 and the README).
 
 ### Key Entities
 
