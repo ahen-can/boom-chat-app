@@ -127,6 +127,7 @@ Follow-up questions are built: each chat is a conversation of runs, a follow-up 
 
 ## Where the docs are
 
+- `docs/design-decisions.md`: one page on what the page and the command share, where the model-call limit is enforced, how a retried request is recognised, what a restart does, one trade-off and one thing left out
 - `docs/architecture.html`: an interactive map of how it works (download it and open it in a browser): click any part for its files and tests, or follow one run step by step
 - `docs/decision-log.md`: every design decision, with the alternatives, the reason and the source
 - `docs/requirements-traceability.md`: each line of the brief, mapped to the requirement, the code, the test and its status
