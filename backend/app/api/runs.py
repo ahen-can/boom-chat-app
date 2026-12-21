@@ -38,6 +38,8 @@ RUN_FIELDS = ["id", "status", "origin", "question", "dataset", "saved_question_i
 
 
 class RunRequest(BaseModel):
+    # The longest real question is 179 characters; 2,000 (about 500 tokens) leaves room for a
+    # pasted detail without letting one request crowd the model's context (D65).
     question: str = Field(min_length=1, max_length=2000)
     dataset: str | None = Field(default=None, min_length=1, max_length=100)  # a follow-up takes its conversation's
     rule: dict[str, Any] | None = None

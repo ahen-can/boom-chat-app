@@ -26,7 +26,7 @@ RULE_TYPES = {"playlist"}
 
 
 class QuestionRequest(BaseModel):
-    text: str = Field(max_length=2000)
+    text: str = Field(max_length=2000)  # same limit as a question (D65)
     dataset: str = Field(min_length=1, max_length=100)
     rule: dict[str, Any] | None = None
 

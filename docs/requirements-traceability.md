@@ -107,7 +107,7 @@ Changes made after a requirement was found to be narrower than the brief.
 |---|---|
 | SC-001 (9 of 10 playlist runs pass the rule check) | Partly measured: every real playlist run so far passed (5 of 5: e63f3978, 4b98305e, 30da85d9, 6c1455d6, b370b235); 10 runs were never made in a row |
 | SC-002 (fresh clone to first question in 10 minutes, README only) | Met, and repeated by the user with the real key (2026-12-21): a no-cache build in 68 s and a first start in 17 s, plus downloading the base images (T051) |
-| SC-003 (suite passes with no key, under 2 minutes) | Met, narrowly: 377 tests in 98 s on this laptop (2026-12-20) |
+| SC-003 (suite passes with no key, under 2 minutes) | Met, narrowly: 392 backend tests in 100 s on this laptop (2026-12-21) |
 | SC-004 (concurrency test) | Met: `test_concurrency.py`, 35 rounds (D35) |
 | SC-005 (duplicates and a retry make 1 run) | Met: `test_idempotency.py` |
 | SC-006 (every run has a trace after a restart) | Met: `test_recovery.py`, real restarts (D58, D59) |

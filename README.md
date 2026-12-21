@@ -89,7 +89,7 @@ CLI ──────HTTP───┘
 
 - **One backend does all the work.** The page and the command-line client are only HTTP clients of it.
 - **Runs happen in the background.** `POST /api/runs` answers straight away; the run is queued, waits for a free model slot if 2 are busy, and its trace streams to the page over Server-Sent Events.
-- **Retries are safe.** Each click sends an Idempotency-Key, and the database's unique constraint turns a resent request into the same run, never a second paid one.
+- **Retries are safe.** Each click sends an Idempotency-Key, and the database's unique constraint turns a resent request into the same run, never a second paid one. Model requests are retried only when Sarvam refused them (429, 5xx) or never got them; a timeout or lost reply is not resent, since Sarvam may have billed it (D64).
 - **The data is read-only, enforced by the database and in code**: the tools connect as a user with SELECT permission only, in read-only transactions, with a 5 s timeout and 200 rows at most, and a SQL parser allows one SELECT only.
 - **The model never grades its own answer.** The rule check runs its own queries, using the listener and limits from the saved question, not from the model. The page shows what it measured: the total, the listener it looked up, the window by the database's clock, the columns the model named, and the exact queries.
 
@@ -117,11 +117,12 @@ Restarts are handled: when the backend is told to stop, it ends the runs in prog
 
 Attaching another dataset is built: the command above, the page and runs pick the new dataset up, and a test proves the rule check works on unfamiliar names. A real-model run on Pagila asked one question (the currency of `payment.amount`) and answered correctly.
 
-Follow-up questions are built: each chat is a conversation of runs, a follow-up sees the last 10 turns' questions and answers (not their queries), only a saved question's run is checked against its rule, and the page refuses a new question while the last one is still running or waiting for your answer. A real 5-turn chat on the page understood "the last 7 days", "those artists" and "those songs" from earlier turns, and carried on after a restart. Next: packaging for review. `specs/001-chat-over-datasets/tasks.md` tracks each step.
+Follow-up questions are built: each chat is a conversation of runs, a follow-up sees the last 10 turns' questions and answers (not their queries), only a saved question's run is checked against its rule, and the page refuses a new question while the last one is still running or waiting for your answer. A real 5-turn chat on the page understood "the last 7 days", "those artists" and "those songs" from earlier turns, and carried on after a restart. `specs/001-chat-over-datasets/tasks.md` records each step; all are done except the demo recording and the session transcripts, which go in `docs/sessions/`.
 
 ## Known limitations
 
 - **Follow-up answers are not rule-checked.** Only a saved question has a rule, and a follow-up often changes the constraints ("make it 10 minutes"), so the saved rule can't simply be reused. The page says "not rule-checked" under follow-ups in a chat whose first turn had a rule. In a real chat, a follow-up's numbers were all right but one sentence in its notes was wrong. Ways to add checks later: a light check of any listed picks against the database (ids exist, labels match, no duplicates), a rule the model proposes and the page shows, or saving the follow-up as a question with its own rule (D62).
+- **A slow or broken model reply fails the run.** A model call with no reply within 120 s, or whose connection breaks after sending, is not retried, because Sarvam may already have billed it; the run fails with a message saying so, and you run it again. In 80 real calls the slowest took 19 s.
 - **One backend instance.** The limit of 2 model calls is a semaphore in the backend process, and restart recovery assumes no other instance is running.
 - **Attached dumps are trusted.** `attach-dataset.sh` loads a dump as the database superuser, like any restore; only the model's tools are limited to reading.
 

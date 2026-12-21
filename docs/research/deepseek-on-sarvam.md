@@ -4,7 +4,7 @@ Model `deepseekv4.1-flash-1017` through Sarvam's chat completions API. Prices: �
 
 ## Probe before building, 2026-12-18
 
-The model makers' docs and Sarvam's docs disagree or say nothing on points that decide how the agent loop works, so these were tested with real calls before the loop was built: 13 calls over plain HTTPS to `POST https://api.sarvam.ai/v2/chat/completions` (auth header `api-subscription-key`), mostly `deepseekv4.1-flash-1017` with one call to `-1214`; 4,695 input and 1,546 output tokens, about ₹0.15. The probe scripts and raw responses aren't in this repo yet (T053).
+The model makers' docs and Sarvam's docs disagree or say nothing on points that decide how the agent loop works, so these were tested with real calls before the loop was built: 13 calls over plain HTTPS to `POST https://api.sarvam.ai/v2/chat/completions` (auth header `api-subscription-key`), mostly `deepseekv4.1-flash-1017` with one call to `-1214`; 4,695 input and 1,546 output tokens, about ₹0.15. The scripts are in [`probes/`](probes/): `probe.py` (8 calls) and `probe_reasoning.py` (the reasoning pass-back test). Each reads the key from `SARVAM_API_KEY` and saves the raw replies to a JSON file next to it; run with `SARVAM_API_KEY=... python3 probe.py` (about ₹0.15). The raw replies are not committed; the table below records what they showed. The probe scripts and raw responses aren't in this repo yet (T053).
 
 | # | Question | Result | What it means for the build |
 |---|---|---|---|

@@ -419,13 +419,13 @@ short list of songs I could play in about
 
 <section class="band" id="tests-s">
 <div class="in">
-<h2>436 tests, none of them spending credits</h2>
+<h2>437 tests, none of them spending credits</h2>
 <p class="lead">One command: <code>docker compose run --rm backend pytest</code>. The model is replaced by a scripted fake, so the suite needs no key. It takes about 90 s.</p>
 <div class="stats">
-<div><div class="k">391</div><div class="kl">backend tests passing (5 skipped need the db container), including the page's logic tests run under Node</div></div>
+<div><div class="k">392</div><div class="kl">backend tests passing (5 skipped need the db container), including the page's logic tests run under Node</div></div>
 <div><div class="k">45</div><div class="kl">MCP server tests: tools, SQL guard, read-only role</div></div>
 <div><div class="k">35</div><div class="kl">rounds of the graded concurrency test in a row, 10 of them under CPU load</div></div>
-<div><div class="k">64</div><div class="kl">decisions in <code>docs/decision-log.md</code>, each with alternatives, reason and source</div></div>
+<div><div class="k">65</div><div class="kl">decisions in <code>docs/decision-log.md</code>, each with alternatives, reason and source</div></div>
 </div>
 <div class="grid3" style="margin-top:30px">
 <div><h3>Tests first</h3><p>Each step's tests were written before the code and shown failing for the right reason, with stubs so one missing import didn't hide every failure.</p></div>
@@ -458,8 +458,6 @@ short list of songs I could play in about
 </div>
 <div>
 <h2>Still to do</h2>
-<div class="layer"><b>Fresh-clone check</b><span>Follow only the README from a clean copy, with a fake key, then one real-key run (T051).</span></div>
-<div class="layer"><b>Design decisions page</b><span>One page answering the brief's questions (T052).</span></div>
 <div class="layer"><b>Demo recording</b><span>Save and run in the page, add the batch, run from the CLI, compare both entries (T054).</span></div>
 <div class="layer"><b>Transcripts</b><span>Exported and cleaned of credentials and unrelated personal details (T056).</span></div>
 </div>

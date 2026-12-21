@@ -13,7 +13,7 @@ from app.agent.model import ModelError, SarvamModel
 
 FAKE_KEY = "sk_test_fakefakefake12345"
 
-# A real success body, copied from our probe of Sarvam (sarvam-check/probe_results.json).
+# A real success body, copied from our probe of Sarvam (docs/research/probes/probe.py, call 1).
 OK_BODY = {
     "id": "20261218_768ab363",
     "choices": [{

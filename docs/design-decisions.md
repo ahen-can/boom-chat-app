@@ -14,4 +14,4 @@ Could a second paid call occur? Only if the user runs the question again. The ca
 
 **One thing deliberately left out.** Rule checks on follow-up questions. Only a saved question carries a rule, and code checks its answers against the database itself. A follow-up often changes the constraints ("make it 10 minutes"), so reusing the saved rule would fail correct answers, and letting the model write its own rule would let it grade itself. Follow-ups are answered from fresh queries but not checked, and the page says so. In a real five-turn chat, every figure was right, but one sentence in a follow-up's notes was wrong.
 
-More detail: `docs/architecture.html` (an interactive map) and `docs/decision-log.md` (64 decisions, each with its alternatives, reason and source).
+More detail: `docs/architecture.html` (an interactive map) and `docs/decision-log.md` (65 decisions, each with its alternatives, reason and source).
