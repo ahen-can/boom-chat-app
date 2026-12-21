@@ -144,7 +144,8 @@ async def check_fails(**kwargs):
      None, 3, ["Open the app and answer: Seconds or milliseconds?", "http://test/#run="]),
     ([], None, 1, ["step"]),  # the default reply below loops until the step cap
 ])
-async def test_exit_codes_follow_the_contract(fresh_schema, script, check, expected, words):
+async def test_exit_codes_follow_the_contract(fresh_schema, script, check, expected, words, monkeypatch):
+    monkeypatch.delenv("PAGE_URL", raising=False)  # Compose sets it in the container; here the link uses the API's address
     model = FakeModel(script, default=QUERY)
     async with running_app(model, schema=fresh_schema, check_rule=check, max_steps=3) as (plain, app):
         out = io.StringIO()
@@ -152,6 +153,17 @@ async def test_exit_codes_follow_the_contract(fresh_schema, script, check, expec
     assert code == expected, out.getvalue()
     for w in words:
         assert w in out.getvalue(), (w, out.getvalue())
+
+
+async def test_the_answer_link_uses_the_page_address_when_set(fresh_schema, monkeypatch):
+    # The CLI runs inside the container, where the backend is on 8000; the browser may use
+    # another port (APP_PORT), which Compose passes as PAGE_URL (D63).
+    monkeypatch.setenv("PAGE_URL", "http://localhost:8090")
+    ask = tool_reply("ask_user_clarification", {"field": "tracks.length", "question": "Seconds or milliseconds?"})
+    async with running_app(FakeModel([ask], default=QUERY), schema=fresh_schema, max_steps=3) as (plain, app):
+        out = io.StringIO()
+        code = await cli.run_question(1, client=client_for(app)[0], out=out, sleep=no_wait)
+    assert code == 3 and "http://localhost:8090/#run=" in out.getvalue(), out.getvalue()
 
 
 async def test_a_failure_leads_with_the_message_and_keeps_the_detail_in_the_trace(fresh_schema):
