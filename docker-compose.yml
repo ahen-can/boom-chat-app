@@ -53,6 +53,8 @@ services:
       READER_DSN_TEMPLATE: postgresql://reader:${READER_PASSWORD:-reader}@db:5432/{db}
       MCP_URL: http://mcp:8001/mcp
       API_URL: http://localhost:8000
+      # The address the CLI prints for opening a run in the browser: the host side of the port.
+      PAGE_URL: http://localhost:${APP_PORT:-8000}
     depends_on:
       db:
         condition: service_healthy
