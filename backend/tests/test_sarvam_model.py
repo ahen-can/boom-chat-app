@@ -75,7 +75,7 @@ async def test_sends_the_right_request_and_parses_the_reply():
         (500, "provider_unavailable", True),
         (502, "provider_unavailable", True),
         (503, "provider_unavailable", True),
-        (504, "provider_timeout", True),
+        (504, "provider_timeout", False),  # the gateway gave up waiting; Sarvam may have billed it (D64)
     ],
 )
 async def test_http_errors_are_classified(status, expected_type, retryable):
@@ -91,17 +91,75 @@ async def test_http_errors_are_classified(status, expected_type, retryable):
         assert e.value.retry_after == 3.0
 
 
-async def test_timeouts_and_network_failures_are_retryable():
-    def timeout(request):
-        raise httpx.ReadTimeout("slow", request=request)
+# D64: retry only when Sarvam refused the request or never got it. A request that may have been
+# processed (and billed) is never sent again, so a retry can't become a second paid call.
+def _raise(exc_type, msg):
+    def handler(request):
+        raise exc_type(msg, request=request)
+    return handler
 
-    def refused(request):
-        raise httpx.ConnectError("refused", request=request)
 
-    for handler, kind in [(timeout, "provider_timeout"), (refused, "provider_unavailable")]:
-        with pytest.raises(ModelError) as e:
-            await model_with(handler).complete(MESSAGES, TOOLS)
-        assert e.value.type == kind and e.value.retryable
+@pytest.mark.parametrize("exc_type", [httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout])
+async def test_failures_before_the_request_is_sent_are_retryable(exc_type):
+    with pytest.raises(ModelError) as e:
+        await model_with(_raise(exc_type, "never sent")).complete(MESSAGES, TOOLS)
+    assert e.value.type == "provider_unavailable" and e.value.retryable
+
+
+@pytest.mark.parametrize("exc_type,expected_type", [
+    (httpx.ReadTimeout, "provider_timeout"),
+    (httpx.WriteTimeout, "provider_timeout"),
+    (httpx.ReadError, "provider_reply_lost"),
+    (httpx.RemoteProtocolError, "provider_reply_lost"),
+])
+async def test_failures_after_the_request_is_sent_are_not_retried(exc_type, expected_type):
+    with pytest.raises(ModelError) as e:
+        await model_with(_raise(exc_type, "sent, then lost")).complete(MESSAGES, TOOLS)
+    assert e.value.type == expected_type and not e.value.retryable
+
+
+async def test_the_read_timeout_fits_a_full_reply():
+    # The slowest real calls wrote 86 tokens/s; a full 8,192-token reply then takes about 95 s (D64).
+    m = model_with(lambda r: httpx.Response(200, json=OK_BODY))
+    assert m._client.timeout.read >= 120 and m._client.timeout.connect == 5.0
+
+
+@pytest.mark.parametrize("handler", [
+    _raise(httpx.ReadTimeout, "slow"),
+    lambda r: httpx.Response(504, json={"error": {"message": "gateway timeout"}}),
+    _raise(httpx.RemoteProtocolError, "connection closed mid-reply"),
+    lambda r: httpx.Response(200, text="<html>half a page</html>"),
+])
+async def test_a_possibly_billed_call_is_sent_exactly_once(handler):
+    """Through the real retry wrapper: one request reaches the fake Sarvam, never a second."""
+    from app.agent.retry import RetryPolicy, call_model
+    sent = []
+
+    def counting(request):
+        sent.append(request)
+        return handler(request)
+
+    async def no_sleep(_):
+        pass
+
+    with pytest.raises(ModelError):
+        await call_model(model_with(counting), MESSAGES, TOOLS, policy=RetryPolicy(max_attempts=4), sleep=no_sleep)
+    assert len(sent) == 1
+
+
+async def test_a_refused_call_is_still_retried():
+    from app.agent.retry import RetryPolicy, call_model
+    sent = []
+
+    def flaky(request):
+        sent.append(request)
+        return httpx.Response(503) if len(sent) == 1 else httpx.Response(200, json=OK_BODY)
+
+    async def no_sleep(_):
+        pass
+
+    reply, attempts = await call_model(model_with(flaky), MESSAGES, TOOLS, policy=RetryPolicy(), sleep=no_sleep)
+    assert attempts == 2 and len(sent) == 2 and reply.content
 
 
 async def test_missing_key_fails_without_any_request():
@@ -142,7 +200,8 @@ async def test_invalid_json_arguments_are_flagged():
     assert reply.malformed and "not valid JSON" in reply.malformed
 
 
-async def test_a_200_that_is_not_a_completion_is_retryable():
+async def test_a_200_that_is_not_a_completion_is_not_retried():
+    # Sarvam answered (and billed) the call; only the reply was unreadable (D64).
     with pytest.raises(ModelError) as e:
         await model_with(lambda r: httpx.Response(200, text="<html>gateway</html>")).complete(MESSAGES, TOOLS)
-    assert e.value.type == "provider_unavailable" and e.value.retryable
+    assert e.value.type == "provider_reply_lost" and not e.value.retryable

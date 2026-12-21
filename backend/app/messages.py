@@ -74,10 +74,17 @@ CATALOGUE: dict[str, Failure] = {
         ),
         Failure(
             "provider_timeout",
-            "The model did not respond in time, even after retries.",
+            "The model did not reply in time (120 s), so the run stopped. It was not sent again, because Sarvam may already have processed it.",
             _NO_ANSWER,
-            "A call that timed out may still have been processed and billed by Sarvam; there is no way to tell from our side.",
+            f"The call that timed out may still have been processed and billed by Sarvam; there is no way to tell from our side. {_EARLIER_CALLS}",
             "Run the question again. If it keeps timing out, try a simpler question.",
+        ),
+        Failure(
+            "provider_reply_lost",
+            "The connection to Sarvam broke after the request was sent, or its reply could not be read, so the run stopped. It was not sent again, because Sarvam may already have processed it.",
+            _NO_ANSWER,
+            f"That call may have been processed and billed by Sarvam; there is no way to tell from our side. {_EARLIER_CALLS}",
+            "Run the question again.",
         ),
         Failure(
             "provider_rejected_request",

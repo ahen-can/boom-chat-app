@@ -5,8 +5,11 @@
         make ONE attempt       <- model.complete(): Sarvam in production, FakeModel in tests
         give the slot back
         success                -> return the reply
-        error, not retryable   -> stop now (e.g. 402 out of credits, 403 bad key)
-        error, retryable       -> wait a random time, then try again (e.g. 429, 503, timeout)
+        error, not retryable   -> stop now (e.g. 402 out of credits, 403 bad key, and any
+                                  failure after the request may have reached Sarvam: a
+                                  timeout, a 504, a lost reply, since it may be billed, D64)
+        error, retryable       -> wait a random time, then try again (e.g. 429, 503, could
+                                  not connect)
 
 Why the slot is released during the wait: the brief limits model calls *in flight*. A
 request that is sleeping before a retry is not in flight, and holding its slot would leave

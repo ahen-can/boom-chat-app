@@ -223,7 +223,7 @@ The answer appears in a chat. The user asks a follow-up ("And last week?") in th
 - **FR-028**: A deliberate re-run of a saved question MUST create a new run and history entry.
 - **FR-029**: Per running service instance, at most N model calls MUST be in flight across client and CLI combined. N defaults to 2 and is configurable.
 - **FR-030**: Requests beyond capacity MUST be accepted immediately, show a visible queued or waiting status, and complete as capacity frees.
-- **FR-031**: Provider rate-limit and transient errors MUST be retried with capped, jittered backoff. Non-retryable errors MUST fail the run with a specific message.
+- **FR-031**: Provider refusals (rate limit, overload) and failures to connect MUST be retried with capped, jittered backoff. A failure after the request may have reached the provider (a timeout, a gateway timeout, a lost reply) MUST NOT be retried, since it may have been billed (D64). Non-retryable errors MUST fail the run with a specific message.
 
 **Packaging and demo**
 - **FR-032**: The backend MUST run under Docker Compose. With documented prerequisites and `SARVAM_API_KEY` set, one command from a fresh clone MUST start all services and serve the client.

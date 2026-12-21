@@ -86,7 +86,7 @@ These requirements are our own additions. Each one supports a brief line but isn
 | FR-011 (cap on model steps per run) | Stops a looping model from spending credits without end | F5, B25 |
 | FR-021 (`list-runs`, `show-run`) | Lets a reviewer see CLI history without opening the UI | B14, B19 |
 | FR-027 (same key with a different body → 422) | Without it, a reused key would quietly return the wrong run | B22 |
-| FR-031 (backoff with jitter on 429/503) | Sarvam returns `model_overloaded`. Without retries, the queued runs from B27 would fail | B27 |
+| FR-031 (backoff with jitter on 429/503; no retry once a request may have been billed, D64) | Sarvam returns `model_overloaded`. Without retries, the queued runs from B27 would fail; retrying a timeout could be a second paid call | B27 |
 | SC-001 (9 of 10 runs pass the rule check) | Makes "a rule you can verify" measurable | F6 |
 
 ## Correction log

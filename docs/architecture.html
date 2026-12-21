@@ -173,7 +173,7 @@ summary{cursor:pointer;font-weight:600}
 <p>Every question, from the page, the CLI or the API, becomes a row in <code>runs</code>. Its status changes only together with a trace event, in one database transaction (D45), so the trace never says something the status doesn't, and the stream never shows a state that wasn't stored.</p>
 <p><b>waiting_for_model</b> means "accepted, but both model slots are busy". <b>needs_clarification</b> means "paused for your answer"; it holds no slot, so a run waiting on a person never blocks anyone else. Answering resumes the same run with its stored conversation.</p>
 <p><b>succeeded_rule_failed</b> is a success with an honest badge: the model answered, and the app's own check found the answer breaks the saved rule. The page shows which rule and the numbers it measured.</p>
-<p class="note">Every final status has an answer or a failure message. 15 failure types, each saying what happened, whether there is an answer, whether a call may have been billed, and what to do next.</p>
+<p class="note">Every final status has an answer or a failure message. 16 failure types, each saying what happened, whether there is an answer, whether a call may have been billed, and what to do next.</p>
 </div>
 <div class="svgbox">
 <svg id="states" viewBox="0 0 520 470" role="img" aria-label="Run statuses: queued to running; running to waiting_for_model and back; running to needs_clarification and back after your answer; running ends in succeeded, succeeded_rule_failed or failed.">
@@ -412,20 +412,20 @@ short list of songs I could play in about
 <section class="band dark" id="fail-s">
 <div class="in">
 <h2>Every failure says what happened, and whether you paid</h2>
-<p class="lead">15 types in <code>messages.py</code>. Each message has four parts: what happened, whether there is an answer, whether a call may have been billed, and the next step. <code>test_messages.py</code> checks every type.</p>
+<p class="lead">16 types in <code>messages.py</code>. Each message has four parts: what happened, whether there is an answer, whether a call may have been billed, and the next step. <code>test_messages.py</code> checks every type.</p>
 <div style="margin-top:16px" id="fails"></div>
 </div>
 </section>
 
 <section class="band" id="tests-s">
 <div class="in">
-<h2>422 tests, none of them spending credits</h2>
-<p class="lead">One command: <code>docker compose run --rm backend pytest</code>. The model is replaced by a scripted fake, so the suite needs no key. It takes about 98 s.</p>
+<h2>436 tests, none of them spending credits</h2>
+<p class="lead">One command: <code>docker compose run --rm backend pytest</code>. The model is replaced by a scripted fake, so the suite needs no key. It takes about 90 s.</p>
 <div class="stats">
-<div><div class="k">377</div><div class="kl">backend tests passing (5 skipped need the db container), including the page's logic tests run under Node</div></div>
+<div><div class="k">391</div><div class="kl">backend tests passing (5 skipped need the db container), including the page's logic tests run under Node</div></div>
 <div><div class="k">45</div><div class="kl">MCP server tests: tools, SQL guard, read-only role</div></div>
 <div><div class="k">35</div><div class="kl">rounds of the graded concurrency test in a row, 10 of them under CPU load</div></div>
-<div><div class="k">63</div><div class="kl">decisions in <code>docs/decision-log.md</code>, each with alternatives, reason and source</div></div>
+<div><div class="k">64</div><div class="kl">decisions in <code>docs/decision-log.md</code>, each with alternatives, reason and source</div></div>
 </div>
 <div class="grid3" style="margin-top:30px">
 <div><h3>Tests first</h3><p>Each step's tests were written before the code and shown failing for the right reason, with stubs so one missing import didn't hide every failure.</p></div>
@@ -494,7 +494,7 @@ rule:{x:280,y:308,w:176,h:58,t:"Rule check",s:"re-queries the data",
  d:"Only for a run with a rule (a saved question). Takes the listener and limits from the saved rule, the column names and track ids from the model, and fetches the facts with two read-only queries through MCP. check_playlist is a pure function that names each violation (D37, D38, D39).",
  f:["rules/verify.py","rules/playlist.py"],tests:"test_rule.py, test_verify.py, test_own_dataset.py",dec:"D37, D38, D39"},
 gate:{x:476,y:308,w:176,h:58,t:"Model gate",s:"MAX_MODEL_CALLS = 2",
- d:"A semaphore with counters. Every model call, from any run, page or CLI, takes a slot for one attempt and gives it back before a retry's sleep (D21). When none is free the run shows waiting_for_model. Retries on 429 and 503 use capped backoff with full jitter.",
+ d:"A semaphore with counters. Every model call, from any run, page or CLI, takes a slot for one attempt and gives it back before a retry's sleep (D21). When none is free the run shows waiting_for_model. Refusals (429, 5xx) and failed connections are retried with capped backoff and full jitter; a timeout or lost reply is never retried, since Sarvam may have billed it (D64).",
  f:["agent/gate.py","agent/retry.py"],tests:"test_gate.py, test_retry.py, test_concurrency.py",dec:"D21, D30, D35"},
 events:{x:280,y:388,w:176,h:58,t:"Trace log",s:"every step, redacted",
  d:"append_event writes each step to run_events, numbered under the run's row lock and redacted first. It is the only way a trace is written, so the live stream, the page's history and show-run all read the same stored, redacted events.",
@@ -536,7 +536,7 @@ const S=[
 ["A background task takes it","The executor starts an asyncio task for the run. The page opens the live stream for it.",["svc","exe"],["svc_exe"]],
 ["Prompts from the schema","The executor loads the schema through MCP and builds the system prompt: schema, ambiguity flags, stored answers. A follow-up's message adds the earlier turns.",["ctx","loop","mcp"],["ctx_loop","exe_loop","loop_mcp"]],
 ["Ask the gate for a slot","Before every model call the loop asks the gate. If both slots are busy, the status becomes waiting_for_model until one frees.",["loop","gate"],["loop_gate"]],
-["Call the model","The call goes to Sarvam. On a 429 or 503 the slot is returned during the back-off, then requested again.",["gate","sarvam"],["gate_sarvam"]],
+["Call the model","The call goes to Sarvam. On a 429 or 503 the slot is returned during the back-off, then requested again. A timeout is never retried, since Sarvam may have billed it.",["gate","sarvam"],["gate_sarvam"]],
 ["The model asks for tools","It replies with tool calls, at most 8 run per reply: list_tables, describe_table, run_query. Each goes over MCP, through the SQL guard, as reader.",["loop","mcp","pg"],["loop_mcp","mcp_pg"]],
 ["Every step is recorded","Each model and tool call is written to run_events, redacted, with its status change in the same transaction. The SSE stream sends what was stored.",["events","pg","api","page"],["events_pg","page_api"]],
 ["Round and round","Tool results go back to the model, which queries again or answers, up to 16 calls. If a flagged column decides the answer, it asks you instead and the run pauses without a slot.",["loop","gate","sarvam"],["loop_gate","gate_sarvam"]],
@@ -649,7 +649,7 @@ const code=[
 document.getElementById("codetab").innerHTML=code.map(([p,w,l])=>`<tr><td><code>${esc(p)}</code></td><td>${esc(w)}</td><td>${l?l.toLocaleString("en"):""}</td></tr>`).join("");
 
 /* failures */
-const fails=[["missing_api_key","no key configured, no call made"],["auth_failed","Sarvam rejected the key (403)"],["out_of_credits","account out of credits (402)"],["provider_rate_limited","429 after retries"],["provider_unavailable","5xx after retries"],["provider_timeout","no reply in time after retries"],["provider_rejected_request","Sarvam refused the request as invalid"],["step_limit","16 model calls without an answer"],["tool_error_unrecovered","a tool kept failing"],["no_valid_answer","answer malformed even after one fix"],["tools_unavailable","the MCP server can't be reached"],["interrupted_by_restart","stopped mid-run"],["internal_error","an unexpected bug, details stored"],["needs_clarification","waiting for your answer (not final)"],["rule_failed","answered, but breaks the rule"]];
+const fails=[["missing_api_key","no key configured, no call made"],["auth_failed","Sarvam rejected the key (403)"],["out_of_credits","account out of credits (402)"],["provider_rate_limited","429 after retries"],["provider_unavailable","5xx after retries"],["provider_timeout","no reply within 120 s, not retried"],["provider_reply_lost","reply lost after sending, not retried"],["provider_rejected_request","Sarvam refused the request as invalid"],["step_limit","16 model calls without an answer"],["tool_error_unrecovered","a tool kept failing"],["no_valid_answer","answer malformed even after one fix"],["tools_unavailable","the MCP server can't be reached"],["interrupted_by_restart","stopped mid-run"],["internal_error","an unexpected bug, details stored"],["needs_clarification","waiting for your answer (not final)"],["rule_failed","answered, but breaks the rule"]];
 document.getElementById("fails").innerHTML=fails.map(([t,w])=>`<span class="pill" style="background:#1d1f27;color:#ecedf1;font-weight:500;padding:6px 12px;margin:0 6px 8px 0"><span class="mono" style="color:#8b96ff">${t}</span> · ${esc(w)}</span>`).join("");
 
 /* phases */

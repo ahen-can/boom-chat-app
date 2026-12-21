@@ -103,9 +103,14 @@ _NOT_RETRYABLE = {
     404: "provider_rejected_request",
     422: "provider_rejected_request",
 }
-# Statuses that may go away if we wait.
+# Statuses where Sarvam refused the request: it may go away if we wait, and a refusal isn't billed.
 _RETRYABLE = {429: "provider_rate_limited", 500: "provider_unavailable", 502: "provider_unavailable",
-              503: "provider_unavailable", 504: "provider_timeout"}
+              503: "provider_unavailable"}
+# A gateway timeout means the request reached Sarvam and may have been processed and billed:
+# sending it again could be a second paid call, so it is never retried (D64).
+_SENT_NOT_RETRIED = {504: "provider_timeout"}
+# The slowest real calls wrote 86 tokens/s, so a full 8,192-token reply takes about 95 s (D64).
+READ_TIMEOUT = 120.0
 
 
 def _retry_after_seconds(resp: httpx.Response) -> float | None:
@@ -192,7 +197,7 @@ class SarvamModel:
         self.reasoning_effort = reasoning_effort
         self._client = httpx.AsyncClient(
             base_url=base_url,
-            timeout=httpx.Timeout(60.0, connect=5.0),  # 5 s to connect, 60 s for the answer
+            timeout=httpx.Timeout(READ_TIMEOUT, connect=5.0),  # 5 s to connect, 120 s for the answer
             transport=transport,
         )
 
@@ -211,22 +216,30 @@ class SarvamModel:
             body["tool_choice"] = "auto"
         if self.reasoning_effort:
             body["reasoning_effort"] = self.reasoning_effort
+        # Retry only when the request certainly never reached Sarvam (D64). Once it may have been
+        # sent, a failure could still be a processed, billed call, so it is never sent again.
         try:
             resp = await self._client.post(CHAT_PATH, json=body, headers={"api-subscription-key": self._api_key})
-        except httpx.TimeoutException as e:
-            raise ModelError("provider_timeout", f"{type(e).__name__}: no response in time", retryable=True) from None
-        except httpx.TransportError as e:
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e:
             raise ModelError("provider_unavailable", f"{type(e).__name__}: could not reach Sarvam", retryable=True) from None
+        except httpx.TimeoutException as e:
+            raise ModelError("provider_timeout", f"{type(e).__name__}: no reply within {READ_TIMEOUT:.0f} s",
+                             retryable=False) from None
+        except httpx.TransportError as e:
+            raise ModelError("provider_reply_lost", f"{type(e).__name__}: the connection broke after the request was sent",
+                             retryable=False) from None
 
         if resp.status_code == 200:
             try:
                 return parse_reply(resp.json())
             except (ValueError, KeyError, IndexError, TypeError):
-                raise ModelError(
-                    "provider_unavailable", "HTTP 200 but the body is not a chat completion", retryable=True
+                raise ModelError(  # Sarvam answered, so the call was billed: don't send it again
+                    "provider_reply_lost", "HTTP 200 but the body is not a chat completion", retryable=False
                 ) from None
         if resp.status_code in _NOT_RETRYABLE:
             raise ModelError(_NOT_RETRYABLE[resp.status_code], _error_detail(resp), retryable=False)
+        if resp.status_code in _SENT_NOT_RETRIED:
+            raise ModelError(_SENT_NOT_RETRIED[resp.status_code], _error_detail(resp), retryable=False)
         if resp.status_code in _RETRYABLE:
             raise ModelError(
                 _RETRYABLE[resp.status_code], _error_detail(resp), retryable=True,
